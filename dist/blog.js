@@ -1,6 +1,6 @@
 import {enhanceBlog} from './blog-page.js';
 const panel=document.querySelector('#blog-panel'),ocean=document.querySelector('#ocean-view');
-let sequence=0,returnFocus=null;
+let sequence=0;
 const isBlog=()=>/^#blog(?:\/|$|\?)/.test(location.hash);
 function routeURL(){
  const value=location.hash.slice(1),match=value.match(/^blog(?:\/([a-z0-9]+(?:-[a-z0-9]+)*))?\/?(\?[^#]*)?$/);
@@ -11,12 +11,11 @@ function closeBlog(){
  history.pushState(null,'',location.pathname+location.search);renderRoute();
 }
 async function renderRoute(){
- const ticket=++sequence,open=isBlog();
+ const ticket=++sequence,open=isBlog(),wasOpen=panel.classList.contains('is-open');
  panel.classList.toggle('is-open',open);panel.inert=!open;panel.setAttribute('aria-hidden',String(!open));ocean.inert=open;
  document.body.classList.toggle('blog-open',open);document.dispatchEvent(new Event('blogvisibilitychange'));
  for(const link of document.querySelectorAll('[data-open-blog]'))link.setAttribute('aria-expanded',String(open));
- if(!open){document.title='LinusLab';panel.removeAttribute('aria-busy');returnFocus?.focus({preventScroll:true});return;}
- if(!returnFocus||ocean.contains(document.activeElement))returnFocus=document.activeElement;
+ if(!open){document.title='LinusLab';panel.removeAttribute('aria-busy');if(wasOpen)ocean.focus({preventScroll:true});return;}
  const url=routeURL();panel.setAttribute('aria-busy','true');
  if(!panel.children.length)panel.innerHTML='<div class="blog-panel-message">Loading…</div>';
  panel.focus({preventScroll:true});
