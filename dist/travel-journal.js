@@ -1,4 +1,4 @@
-import {createHouseEntrance} from './house-entrance.js';
+import {createHouseEntrance} from './house-entrance.js?v=20261130-single-click';
 import {normalizeTravel} from './travel-data.js';
 
 const dialog = document.querySelector('#travel-journal');
