@@ -5,3 +5,6 @@ node_modules/
 !.env.example
 *.log
 dist/blog/
+
+# 私人写作草稿、图片和本机会话，绝不能上传
+.writer/
