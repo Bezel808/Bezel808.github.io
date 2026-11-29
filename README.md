@@ -4,8 +4,8 @@
 
 - 网站地址：https://bezel808.github.io/
 - 博客直达：https://bezel808.github.io/blog/
-- 左四（较高的房子）打开整页博客，从下向上滑入。海岛标题下只保留 GitHub 链接。
-- 右侧水上小屋打开 **Travelog**，保留游记、照片和地图。
+- 单击左四（较高的房子）打开整页博客，从下向上滑入。海岛标题下只保留 GitHub 链接。
+- 单击右侧水上小屋打开 **Travelog**，保留游记、照片和地图。
 
 ## 写一篇文章：平时只需要做这些
 
@@ -68,7 +68,7 @@ npm run preview
 | 新文章 / 修改正文 | `content/posts/*.md` |
 | 文章图片 | `dist/assets/blog/` |
 | PDF 文件 | `dist/files/papers/` |
-| 博客黑灰配色、字体、间距 | `dist/blog.css` |
+| 博客浅灰底色、字体、间距 | `dist/blog.css` |
 | 博客侧栏、文章列表结构 | `scripts/build-blog.mjs` |
 | 整页向上滑入、返回海岛 | `dist/blog.js` |
 | 哪栋房子打开博客 | `dist/scene.js` 中的 `attic-house` |
