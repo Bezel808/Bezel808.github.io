@@ -1,0 +1,109 @@
+# LinusLab
+
+一个黑白海岛主页：海浪、小船、灯塔、鱼群，以及通向文章和旅行记录的小屋。
+
+- 网站地址：https://bezel808.github.io/
+- 博客直达：https://bezel808.github.io/blog/
+- 左四（较高的房子）和首页 **Blog** 文字都会打开整页博客，从下向上滑入。
+- 右侧水上小屋打开 **Travelog**，保留游记、照片和地图。
+
+## 写一篇文章：平时只需要做这些
+
+推荐用 **VS Code 编辑文件，GitHub Desktop 上传修改**。第一次把仓库下载到电脑后，日常不必输入发布命令。
+
+1. 复制 `content/drafts/first-post.md` 到 `content/posts/`，给文件起一个英文名称，例如 `my-first-journey.md`。
+2. 修改开头的标题、日期、分类、摘要和 `slug`（文章网址中的英文名称）。把 `draft: true` 改成 `draft: false`。
+3. 在第二个 `---` 后写正文。文章可以用中文，页面导航保持英文。
+4. 图片放到 `dist/assets/blog/`，正文用 `![照片说明](/assets/blog/文件名.jpg)` 插入。
+5. 在 GitHub Desktop 的 Summary 写清楚这次改了什么，例如“发布东京旅行记录，加入三张街景照片”。点击 **Commit to main**，再点 **Push origin**。
+6. GitHub 的 **Actions** 页面中，`Publish LinusLab` 出现绿色勾后，刷新网站。文章列表、分类、归档和独立文章页会自动更新。
+
+一篇文章的开头长这样：
+
+```yaml
+---
+title: "我的第一篇文章"
+date: "2026-11-30"
+slug: "my-first-post"
+category: "Notes"
+summary: "这段话会显示在博客文章列表上。"
+draft: false
+---
+```
+
+正文支持段落、标题、列表、引用、链接、图片、表格和代码块。不需要修改网页布局文件。
+
+`slug` 用小写英文、数字和短横线，同一篇文章发布后尽量保持不变，这样别人收藏的网址不会失效。日期只是排序信息，不是定时发布设置。
+
+## 不装编辑器，也可以在 GitHub 网页更新
+
+- 新文章：进入 `content/posts/`，点 **Add file → Create new file**，填写 `xxx.md`，复制模板后编辑并提交。
+- 修改文章：打开对应 Markdown 文件，点铅笔图标，修改后点 **Commit changes**。
+- 上传图片：进入 `dist/assets/blog/`，点 **Add file → Upload files**，上传后再到文章里插入图片路径。
+- 上传 PDF：进入 `dist/files/papers/` 上传，再在文章里写 `[阅读论文](/files/papers/文件名.pdf)`。
+- 文件名建议用英文、数字和短横线，避免复制路径出错。图片先缩小到适合网页浏览的大小。
+
+上传图片或 PDF 只会让文件可访问，不会自动替你写一篇文章；把链接插入文章后，访客才会在文章中看到它。
+
+## 本地预览与后期开发
+
+安装 Node.js 22 或更新的长期支持版本后，在项目文件夹中运行：
+
+```sh
+npm ci
+npm run preview
+```
+
+打开终端给出的 `http://127.0.0.1:4173`。这是自己电脑上的预览，不是公开网站。
+
+- 改文章后运行 `npm run build`，再刷新浏览器；也可以停止预览后重新运行 `npm run preview`。
+- 改样式或海岛代码后直接刷新浏览器。
+- `npm test` 检查博客生成、内容格式、鱼群和岛屿的一些重要行为。
+- 不要直接编辑 `dist/blog/`：它是自动生成的，下一次生成会覆盖。
+
+常改的位置：
+
+| 想改什么 | 修改哪个文件 |
+| --- | --- |
+| 新文章 / 修改正文 | `content/posts/*.md` |
+| 文章图片 | `dist/assets/blog/` |
+| PDF 文件 | `dist/files/papers/` |
+| 博客黑灰配色、字体、间距 | `dist/blog.css` |
+| 博客侧栏、文章列表结构 | `scripts/build-blog.mjs` |
+| 整页向上滑入、返回海岛 | `dist/blog.js` |
+| 哪栋房子打开博客 | `dist/scene.js` 中的 `attic-house` |
+| 房屋悬停高亮和标签 | `dist/house-entrance.js` |
+| 房屋位置、大小、朝向、岛屿地形 | `dist/harbour-village.js` |
+| 灯塔、小船、海水、固定镜头 | `dist/scene.js` |
+| 主页标题和链接 | `dist/index.html`、`dist/style.css` |
+| Travelog 的游记、照片、地图轨迹 | `dist/content/travel.json` |
+
+头像、个人简介、About 正文和友链在 `content/site.json` 中修改；`bio` 留空就不显示简介，`friends` 留空就不显示友链。文章开头可加 `pinned: true` 置顶，可加 `updated: "2026-11-30"` 显示更新日期。
+
+更多文件的作用见 [文件说明.md](文件说明.md)。
+
+## 更新 Travelog
+
+在电脑上用浏览器打开 `tools/travel-editor.html`，载入 `dist/content/travel.json`，编辑游记、地图大头针和轨迹，然后导出新的 JSON，替换原文件。旅行照片放入 `dist/assets/travel/`，编辑器里填写对应路径。
+
+这个编辑器只在本地导出文件；完成后仍需用 GitHub Desktop 提交并推送，网站才会更新。
+
+## 公开范围与草稿
+
+仓库是 Public：上传到仓库的源码、文件和修改历史都能被别人查看。`draft: true` 只是不生成文章网页，**不代表上传到公开仓库的草稿是私密的**。私人草稿和暂不公开的照片请留在仓库以外的电脑文件夹中。
+
+`content/drafts/first-post.md` 是使用示例，没有真实个人内容。博客首次发布没有虚构文章。
+
+## 自动发布怎么工作
+
+你提交修改后，GitHub Actions 会安装固定版本的文章处理工具，读取 Markdown，生成博客页面，运行检查，然后把 `dist/` 发布到 GitHub Pages。
+
+这借鉴了 Hexo“写 Markdown → 生成网页 → 自动发布”的方式，但保留了自定义海岛主页，并未改成 Hexo 模板。文章会生成独立网址，例如 `https://bezel808.github.io/blog/my-first-post/`，可以直接分享。
+
+如需第一次手动配置：在仓库 **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**。然后到 **Actions → Publish LinusLab → Run workflow** 发布。
+
+## 提交说明约定
+
+第一次导入按文件提交，中文说明解释每个文件产生的效果。例如“让海水起伏、小船漂浮并固定镜头”。以后一个功能涉及多个文件，可以一起提交，并在说明中逐项写清楚效果。
+
+第三方库与字体的许可说明随资源保留；没有把原作者的文章或图片搬入本站。
