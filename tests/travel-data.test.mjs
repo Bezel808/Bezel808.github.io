@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {normalizeTravel,photoPath} from '../dist/travel-data.js';
+assert.deepEqual(normalizeTravel({entries:[]}).entries,[]);
+assert.throws(()=>normalizeTravel({entries:null}));
+assert.throws(()=>normalizeTravel({entries:[null]}));
+for(const src of ['https://example.com/a.jpg','javascript:alert(1)','assets/travel/../secret.jpg','assets/travel/a.svg','/etc/passwd'])assert.equal(photoPath(src),null);
+const journal=normalizeTravel({entries:[{title:'Travel <script>',paragraphs:['A',null,'B'],photos:[{src:'assets/travel/test.jpg',caption:'A photo'},{src:'https://example.com/tracker.jpg'}]}]});
+assert.equal(journal.entries[0].title,'Travel <script>');
+assert.deepEqual(journal.entries[0].paragraphs,['A','B']);
+assert.equal(journal.entries[0].photos.length,1);
+assert.equal(journal.entries[0].photos[0].alt,'A photo');
+console.log('PASS: empty and malformed data, photo path boundaries, text and photo normalization.');
