@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="60" viewBox="0 0 240 60" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="pressure" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="white"/>
+      <stop offset=".39" stop-color="#e5e5e5"/>
+      <stop offset=".52" stop-color="#8a8a8a"/>
+      <stop offset=".65" stop-color="#fafafa"/>
+      <stop offset="1" stop-color="white"/>
+    </linearGradient>
+    <mask id="ribbon" maskUnits="userSpaceOnUse" x="0" y="0" width="240" height="60" style="mask-type:luminance">
+      <rect width="240" height="60" fill="url(#pressure)"/>
+      <!-- Missing ink interrupts selected strokes; cuts never span the whole word. -->
+      <g fill="black">
+        <path d="M5 30l14-1 .4 1.7-8 .2-6 1z"/>
+        <path d="M35 38l11-1.2 .5 1.7-7 .2-4 .8z"/>
+        <path d="M65 31l12 .2-.4 1.6-7-.5-4 .6z"/>
+        <path d="M83 43l10-1 .4 1.4-8 .9z"/>
+        <path d="M118 33l14-1 .2 1.6-9 .5-5 .5z"/>
+        <path d="M151 27l9-.8 .2 1.5-9 .7z"/>
+        <path d="M177 39l15-.4-.1 1.4-11 .5z"/>
+      </g>
+      <!-- Uneven ink transfer within strokes, in addition to per-key pressure. -->
+      <g fill="black" opacity=".45">
+        <path d="M15 14l7-1 4 4-5 3-7-2z"/>
+        <path d="M57 37l10-3 5 3-2 5-12 1z"/>
+        <path d="M98 17l9 2 2 7-6 3-7-4z"/>
+        <path d="M143 39l10-2 6 3-3 4-14 2z"/>
+        <path d="M192 27l8-2 5 4-5 5-8-2z"/>
+      </g>
+      <g fill="black" opacity=".8">
+        <circle cx="21" cy="43" r=".7"/><circle cx="54" cy="25" r=".65"/>
+        <circle cx="88" cy="28" r=".85"/><circle cx="126" cy="44" r=".7"/>
+        <circle cx="159" cy="18" r=".8"/><circle cx="183" cy="47" r=".65"/>
+      </g>
+    </mask>
+  </defs>
+  <rect width="240" height="60" fill="white" mask="url(#ribbon)"/>
+</svg>
