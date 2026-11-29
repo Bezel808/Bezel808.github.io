@@ -80,12 +80,15 @@ async function load() {
 export function openTravelJournal() {
   if (!dialog.open) {opener.focus({preventScroll:true});dialog.showModal();}
   opener.setAttribute('aria-expanded', 'true');
-  document.body.classList.add('journal-open'); load();
+  document.body.classList.add('journal-open');
+  document.dispatchEvent(new Event('house-entrances-reset')); load();
 }
 opener.addEventListener('click', openTravelJournal);
 dialog.querySelector('.travel-close').addEventListener('click', () => dialog.close());
 dialog.addEventListener('close', () => {
   opener.setAttribute('aria-expanded', 'false'); document.body.classList.remove('journal-open');
+  document.querySelector('#ocean-view').focus({preventScroll:true});
+  document.dispatchEvent(new Event('house-entrances-reset'));
 });
 // A click must start and end on the backdrop; dragging out of the sheet does not close it.
 for (const modal of [dialog,lightbox]) {
