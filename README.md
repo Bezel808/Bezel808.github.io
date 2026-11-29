@@ -78,7 +78,7 @@ npm run preview
 | 主页标题和链接 | `dist/index.html`、`dist/style.css` |
 | Travelog 的游记、照片、地图轨迹 | `dist/content/travel.json` |
 
-头像、个人简介、About 正文和友链在 `content/site.json` 中修改；`bio` 留空就不显示简介，`friends` 留空就不显示友链。文章开头可加 `pinned: true` 置顶，可加 `updated: "2026-11-30"` 显示更新日期。
+头像、个人简介、About 正文和友链在 `content/site.json` 中修改；`authorName` 是博客左栏显示的名字（目前为 Bezel），`name` 保留网站名称；`bio` 留空就不显示简介，`friends` 留空就不显示友链。文章开头可加 `pinned: true` 置顶，可加 `updated: "2026-11-30"` 显示更新日期。
 
 更多文件的作用见 [文件说明.md](文件说明.md)。
 
