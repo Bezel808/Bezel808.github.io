@@ -3,7 +3,20 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import MarkdownIt from 'markdown-it';
 import {parse} from 'yaml';
-const md = new MarkdownIt({html:false,linkify:true,typographer:true});
+import {createHash} from 'node:crypto';
+import taskLists from 'markdown-it-task-lists';
+const md = new MarkdownIt({html:false,linkify:true,typographer:true}).use(taskLists,{enabled:false});
+// Preserve Milkdown image captions and its alt|ratio resize convention in published articles.
+const renderImage=md.renderer.rules.image;
+md.renderer.rules.image=(tokens,index,options,env,renderer)=>{
+ const token=tokens[index],raw=token.content;let alt=raw,ratio=1;
+ const sized=raw.match(/^(.*)\|(\d+\.\d{2})$/),legacy=raw.match(/^\d+\.\d+$/);
+ if(sized){alt=sized[1];ratio=Number(sized[2]);}else if(legacy){alt='';ratio=Number(raw);}
+ if(!Number.isFinite(ratio)||ratio<=0)ratio=1;ratio=Math.min(1,Math.max(.1,ratio));
+ token.children=[{type:'text',content:alt,children:null}];token.attrSet('style',`width:${Math.round(ratio*100)}%`);
+ const caption=token.attrGet('title');const image=renderImage(tokens,index,options,env,renderer);
+ return caption?`<span class="blog-image">${image}<span class="blog-image-caption">${escape(caption)}</span></span>`:image;
+};
 export const escape = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function parsePost(source, filename) {
   const match=source.replace(/\r\n/g,'\n').match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
@@ -16,13 +29,17 @@ export function parsePost(source, filename) {
   if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))throw new Error(`${filename}：slug 请使用小写英文、数字和短横线。`);
   if(meta.draft!==undefined&&typeof meta.draft!=='boolean')throw new Error(`${filename}：draft 请使用 true 或 false，不要加引号。`);
   const category=String(meta.category??'Notes'), body=match[2];
+ const cover=String(meta.cover??''),coverAlt=String(meta.coverAlt??''),coverPosition=Number(meta.coverPosition??50);
+ if(cover&&!/^\/(?:assets\/blog|draft-assets)\/[a-zA-Z0-9_-]+\.(?:png|jpe?g|gif|webp)$/.test(cover))throw new Error(`${filename}：封面请使用本地上传的图片。`);
+ if(!Number.isFinite(coverPosition)||coverPosition<0||coverPosition>100)throw new Error(`${filename}：封面位置需要在 0 到 100 之间。`);
   const tokens=md.parse(body,{}), toc=[];
   for(let i=0;i<tokens.length;i++)if(tokens[i].type==='heading_open'){
     const title=tokens[i+1]?.content??'',id=`section-${toc.length+1}`;tokens[i].attrSet('id',id);toc.push({title,id,level:Number(tokens[i].tag.slice(1))});
   }
   const plain=body.replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1').replace(/[#*`>_~]/g,'').replace(/\s+/g,' ').trim();
-  return {title:meta.title.trim(),date,slug,category,draft:meta.draft===true,summary:String(meta.summary??plain.slice(0,180)),pinned:meta.pinned===true,updated:/^\d{4}-\d{2}-\d{2}$/.test(String(meta.updated??''))?String(meta.updated):'',html:md.renderer.render(tokens,md.options,{}),toc};
+  return {cover,coverAlt,coverPosition,sourceHash:createHash('sha256').update(source).digest('hex'),title:meta.title.trim(),date,slug,category,draft:meta.draft===true,summary:String(meta.summary??plain.slice(0,180)),pinned:meta.pinned===true,updated:/^\d{4}-\d{2}-\d{2}$/.test(String(meta.updated??''))?String(meta.updated):'',html:md.renderer.render(tokens,md.options,{}),toc};
 }
+const coverMarkup=post=>post.cover?`<div class="blog-cover"><img src="${escape(post.cover)}" alt="${escape(post.coverAlt||post.title)}" style="object-position:50% ${post.coverPosition}%"></div>`:'';
 const link=post=>`/blog/${post.slug}/`;
 const defaults={name:'LinusLab',avatar:'/assets/avatar.jpg',bio:'',github:'https://github.com/Bezel808',about:[],friends:[]};
 const paths={home:'M3 11 12 3l9 8M5 10v11h5v-7h4v7h5V10',person:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M5 21v-2a7 7 0 0 1 14 0v2',grid:'M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h6v6h-6z',archive:'M3 3h18v5H3zM5 8v13h14V8M9 12h6',search:'M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14m5-2 6 6',calendar:'M4 5h16v16H4zM4 10h16M8 2v6M16 2v6',folder:'M2 6h8l2 3h10v12H2z',pin:'m9 3 12 5-2 3-3-1-3 6-3-1-5 7 2-9-3-2 5-5-2-1z',globe:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20M2 12h20M12 2c-6 6-6 14 0 20 6-6 6-14 0-20'};
@@ -36,11 +53,11 @@ export function layout(posts,current=null,site=defaults){
  const metadata=p=>`<p class="blog-meta"><time datetime="${p.date}">${icon('calendar')} ${p.date}</time>${p.updated?`<span>${icon('calendar')} Updated ${p.updated}</span>`:''}<a href="/blog/?view=categories" data-blog-route>${icon('folder')} ${escape(p.category)}</a></p>`;
  let body;
  if(current?.slug==='about'){body=`<article class="blog-article"><header class="post-heading"><h1 tabindex="-1">About</h1></header><div class="blog-prose"><h2>${escape(site.name)}</h2>${site.about.map(p=>`<p>${escape(p)}</p>`).join('')}</div></article>`;}
- else if(current){const i=posts.findIndex(p=>p.slug===current.slug);body=`<article class="blog-article"><header class="post-heading"><h1 tabindex="-1">${escape(current.title)}</h1>${metadata(current)}</header><div class="blog-prose">${current.html}</div></article><nav class="post-neighbours" aria-label="Other posts">${[posts[i-1],posts[i+1]].filter(Boolean).map(p=>`<a href="${link(p)}" data-blog-route>${escape(p.title)}</a>`).join('')}</nav>`;}
- else body=`<section class="blog-index" aria-label="Posts"><h1 class="blog-list-title" tabindex="-1">Posts</h1><div class="blog-filters" hidden><label class="blog-search-label" hidden>Search<input type="search" class="blog-search" placeholder="Search posts" autocomplete="off"></label><div class="blog-categories" hidden><button data-category="" aria-pressed="true">All</button>${categories.map(c=>`<button data-category="${escape(c)}" aria-pressed="false">${escape(c)}</button>`).join('')}</div></div><div class="blog-posts">${posts.map(p=>`<article class="post-preview" data-category="${escape(p.category)}" data-search="${escape(`${p.title} ${p.category} ${p.summary}`.toLocaleLowerCase())}"><h2><a href="${link(p)}" data-blog-route>${p.pinned?icon('pin'):''}${escape(p.title)}</a></h2>${metadata(p)}<p class="post-excerpt">${escape(p.summary)}</p><a class="post-read" href="${link(p)}" data-blog-route>Read more</a></article>`).join('')}</div><p class="blog-empty" ${posts.length?'hidden':''}>${posts.length?'No matching posts.':'No posts yet.'}</p></section>`;
+ else if(current){const i=posts.findIndex(p=>p.slug===current.slug);body=`<article class="blog-article">${coverMarkup(current)}<header class="post-heading"><h1 tabindex="-1">${escape(current.title)}</h1>${metadata(current)}</header><div class="blog-prose">${current.html}</div></article><nav class="post-neighbours" aria-label="Other posts">${[posts[i-1],posts[i+1]].filter(Boolean).map(p=>`<a href="${link(p)}" data-blog-route>${escape(p.title)}</a>`).join('')}</nav>`;}
+ else body=`<section class="blog-index" aria-label="Posts"><h1 class="blog-list-title" tabindex="-1">Posts</h1><div class="blog-filters" hidden><label class="blog-search-label" hidden>Search<input type="search" class="blog-search" placeholder="Search posts" autocomplete="off"></label><div class="blog-categories" hidden><button data-category="" aria-pressed="true">All</button>${categories.map(c=>`<button data-category="${escape(c)}" aria-pressed="false">${escape(c)}</button>`).join('')}</div></div><div class="blog-posts">${posts.map(p=>`<article class="post-preview" data-category="${escape(p.category)}" data-search="${escape(`${p.title} ${p.category} ${p.summary}`.toLocaleLowerCase())}">${coverMarkup(p)}<h2><a href="${link(p)}" data-blog-route>${p.pinned?icon('pin'):''}${escape(p.title)}</a></h2>${metadata(p)}<p class="post-excerpt">${escape(p.summary)}</p><a class="post-read" href="${link(p)}" data-blog-route>Read more</a></article>`).join('')}</div><p class="blog-empty" ${posts.length?'hidden':''}>${posts.length?'No matching posts.':'No posts yet.'}</p></section>`;
  return `<div id="blog-layout" data-post="${current?.slug??''}">${sidebar}<main class="blog-main"><header class="blog-masthead">${navigation(posts)}</header>${body}<footer class="blog-footer">LinusLab</footer></main></div>`;
 }
-export function page(posts,current=null,site=defaults){return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#e8e8e6"><title>${escape(current?.title??'Blog')} · LinusLab</title><meta name="description" content="${escape(current?.summary??'LinusLab — Blog')}"><link rel="icon" href="/assets/favicon.svg"><link rel="stylesheet" href="/blog.css?v=20261130-sidebar"></head><body class="standalone-blog">${layout(posts,current,site)}<script type="module" src="/blog-page.js"></script></body></html>`;}
+export function page(posts,current=null,site=defaults){return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="linuslab-post" content="${current?.sourceHash??''}"><meta name="theme-color" content="#e8e8e6"><title>${escape(current?.title??'Blog')} · LinusLab</title><meta name="description" content="${escape(current?.summary??'LinusLab — Blog')}"><link rel="icon" href="/assets/favicon.svg"><link rel="stylesheet" href="/blog.css?v=20261130-rich-editor"></head><body class="standalone-blog">${layout(posts,current,site)}<script type="module" src="/blog-page.js"></script></body></html>`;}
 export async function build(root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..')){
  let site={...defaults};try{site={...site,...JSON.parse(await fs.readFile(path.join(root,'content/site.json'),'utf8'))};}catch(e){if(e.code!=='ENOENT')throw e;}
  if(!/^https:\/\//.test(site.github)||!/^\/assets\/[a-zA-Z0-9_./-]+$/.test(site.avatar))throw new Error('site.json：请使用有效的 GitHub 链接和本地头像路径。');
