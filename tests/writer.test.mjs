@@ -9,20 +9,21 @@ import {promisify} from 'node:util';
 import {createWriter} from '../scripts/writer.mjs';
 const exec=promisify(execFile),project=path.resolve(import.meta.dirname,'..');
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jQ1sAAAAASUVORK5CYII=','base64');
-async function fixture(t,{git=false,pushFailure=false}={}){
+async function fixture(t,{git=false,pushFailure=false,verifyOK=true}={}){
  const temp=await fs.mkdtemp(path.join(os.tmpdir(),'linus-writer-')),root=path.join(temp,'site'),remote=path.join(temp,'remote.git');
  await fs.mkdir(path.join(root,'content/posts'),{recursive:true});await fs.mkdir(path.join(root,'dist/assets/blog'),{recursive:true});await fs.writeFile(path.join(root,'content/posts/.gitkeep'),'');await fs.copyFile(path.join(project,'content/site.json'),path.join(root,'content/site.json'));await fs.copyFile(path.join(project,'dist/blog.css'),path.join(root,'dist/blog.css'));await fs.mkdir(path.join(root,'tools'),{recursive:true});await fs.cp(path.join(project,'tools/writer'),path.join(root,'tools/writer'),{recursive:true});await fs.writeFile(path.join(root,'.gitignore'),'.writer/\ndist/blog/\n');
  const command=async(args,cwd=root)=>(await exec('git',args,{cwd})).stdout.trim();
  if(git){await command(['init','--bare',remote],temp);await command(['init','-b','main']);await command(['config','user.name','Writer Test']);await command(['config','user.email','writer@example.test']);await command(['add','.']);await command(['commit','-m','Initial site']);await command(['remote','add','origin',remote]);await command(['push','-u','origin','main']);}
- let failPush=pushFailure;
+ await fs.cp(path.join(project,'.writer/ui'),path.join(root,'.writer/ui'),{recursive:true});
+ let failPush=pushFailure;const verified=[];
  const run=async(cmd,args,cwd)=>{if(cmd==='gh'){if(args[0]==='auth')return 'ok';return JSON.stringify([{databaseId:123,status:'completed',conclusion:'success'}]);}if(args.join(' ')==='remote get-url origin')return 'https://github.com/Bezel808/Bezel808.github.io.git';if(args[0]==='push'&&failPush){failPush=false;throw new Error('测试网络中断');}return command(args,cwd);};
- const writer=await createWriter({root,port:0,run,pollMs:1,deployTimeout:500});t.after(async()=>{await writer.close();await fs.rm(temp,{recursive:true,force:true});});
+ const writer=await createWriter({root,port:0,run,pollMs:1,deployTimeout:500,verifyPublished:async input=>{verified.push(input);return verifyOK;}});t.after(async()=>{await writer.close();await fs.rm(temp,{recursive:true,force:true});});
  const base=writer.access.origin;let cookie='';
  async function request(route,payload,{headers={},raw=false}={}){const response=await fetch(base+route,{method:payload===undefined?'GET':'POST',headers:{Cookie:cookie,...(payload===undefined?{}:{Origin:base,'Content-Type':raw?'application/octet-stream':'application/json'}),...headers},body:payload===undefined?undefined:raw?payload:JSON.stringify(payload)});return response;}
  const login=await request('/api/session',{token:writer.access.token});cookie=login.headers.get('set-cookie').split(';')[0];
  const api=async(route,payload,options)=>{const response=await request('/api/'+route,payload,options);const data=await response.json();assert.equal(response.status<400,true,JSON.stringify(data));return data;};
  async function waitJob(job){for(let i=0;i<200;i++){const status=await api('jobs?id='+job.id);if(['published','submitted','error'].includes(status.status))return status;await new Promise(resolve=>setTimeout(resolve,20));}throw new Error('Job did not finish');}
- return {root,remote,base,writer,request,api,command,waitJob};
+ return {root,remote,base,writer,request,api,command,waitJob,verified};
 }
 test('Writer is loopback only; rejects unauthenticated, cross-origin and forged Host access',async t=>{
  const f=await fixture(t);assert.equal(f.writer.server.address().address,'127.0.0.1');
@@ -49,11 +50,12 @@ test('Draft autosave survives reopening; stale saves cannot overwrite newer text
 test('Publishing commits only selected article and referenced images, preserves unrelated local changes and private drafts',async t=>{
  const f=await fixture(t,{git:true});let selected=await f.api('new',{});const privateDoc=await f.api('new',{});await f.api('save',{...privateDoc,title:'不要公开',body:'private secret'});
  const image=await f.api('image',png,{raw:true});const unused=await f.api('image',Buffer.concat([png,Buffer.from('unused')]),{raw:true});
- selected=await f.api('save',{...selected,title:'准备发布',body:'## 正文\n![一张图片]('+image.url+')'});
+ const cover=await f.api('image',Buffer.concat([png,Buffer.from('cover')]),{raw:true});
+ selected=await f.api('save',{...selected,title:'准备发布',cover:cover.url,coverAlt:'旅行封面',coverPosition:30,body:'## 正文\n![一张图片]('+image.url+')'});
  await fs.writeFile(path.join(f.root,'dist/blog.css'),'UNRELATED LOCAL STYLE');
- const job=await f.api('publish',{id:selected.id,revision:selected.revision});const result=await f.waitJob(job);assert.equal(result.status,'published',result.message);
+ const job=await f.api('publish',{id:selected.id,revision:selected.revision});const result=await f.waitJob(job);assert.equal(result.status,'published',result.message);assert.equal(f.verified.length,1);assert.match(f.verified[0].sourceHash,/^[a-f0-9]{64}$/);
  const names=await f.command(['--git-dir',f.remote,'ls-tree','-r','--name-only','main']);assert.match(names,new RegExp('content/posts/'+selected.slug+'.md'));assert.doesNotMatch(names,/\.writer|private secret/);assert.equal(names.includes(unused.url.split('/').at(-1)),false);
- const post=await f.command(['--git-dir',f.remote,'show','main:content/posts/'+selected.slug+'.md']);assert.match(post,/\/assets\/blog\/writer-/);assert.doesNotMatch(post,/draft-assets/);
+ const post=await f.command(['--git-dir',f.remote,'show','main:content/posts/'+selected.slug+'.md']);assert.match(post,/\/assets\/blog\/writer-/);assert.doesNotMatch(post,/draft-assets/);assert.match(post,/cover: \/assets\/blog\/writer-/);assert.match(post,/coverPosition: 30/);
  assert.equal(await fs.readFile(path.join(f.root,'dist/blog.css'),'utf8'),'UNRELATED LOCAL STYLE');
  assert.equal((await f.api('documents')).find(doc=>doc.id===privateDoc.id).body,'private secret');
  const log=await f.command(['--git-dir',f.remote,'log','--format=%s','-2','main']);assert.match(log,/发布博客文章：准备发布/);assert.match(log,/添加「准备发布」的配图/);
@@ -72,21 +74,28 @@ test('Failed uploads keep drafts, can retry, and later editing an existing artic
 test('Writing UI saves the newest text even when a previous autosave is still in flight',async t=>{
  const {default:vm}=await import('node:vm');const f=await fixture(t);const elements=new Map(),timers=new Set(),storage=new Map();let browserCookie='',blockNextSave=false,releaseSave,saveStarted;
  class Element{
-  constructor(){this.value='';this.checked=false;this.disabled=false;this.hidden=false;this.textContent='';this.children=[];this.listeners={};this.dataset={};this.classList={toggle(){},add(){},remove(){}};this.contentDocument={documentElement:{scrollTop:0}};this.contentWindow={scrollTo(){}};}
-  replaceChildren(...children){this.children=children;}append(...children){this.children.push(...children);}setAttribute(name,value){this[name]=value;}addEventListener(name,fn){this.listeners[name]=fn;}focus(){}setRangeText(text,start,end){this.value=this.value.slice(0,start)+text+this.value.slice(end);this.selectionStart=this.selectionEnd=start+text.length;}
+  constructor(){this.value='';this.checked=false;this.disabled=false;this.hidden=false;this.textContent='';this.children=[];this.listeners={};this.dataset={};this.style={};this.classList={toggle(){},add(){},remove(){}};this.contentDocument={documentElement:{scrollTop:0}};this.contentWindow={scrollTo(){}};}
+  replaceChildren(...children){this.children=children;}append(...children){this.children.push(...children);}setAttribute(name,value){this[name]=value;}removeAttribute(name){delete this[name];}addEventListener(name,fn){this.listeners[name]=fn;}focus(){}setRangeText(text,start,end){this.value=this.value.slice(0,start)+text+this.value.slice(end);this.selectionStart=this.selectionEnd=start+text.length;}
  }
  const element=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id);};
  element('form').elements=['title','date','category','slug','summary','pinned','body'].map(element);
  const window={addEventListener(){}};const document={getElementById:element,createElement:()=>new Element(),createTextNode:text=>({textContent:text}),querySelectorAll:()=>[],addEventListener(){},body:new Element()};
  const fetchBrowser=async(route,options={})=>{if(route==='/api/save'&&blockNextSave){blockNextSave=false;saveStarted();await new Promise(resolve=>releaseSave=resolve);}const response=await fetch(f.base+route,{...options,headers:{Cookie:browserCookie,...(options.method?{Origin:f.base}:{}),...options.headers}});if(response.headers.get('set-cookie'))browserCookie=response.headers.get('set-cookie').split(';')[0];return response;};
- const context=vm.createContext({document,window,location:{hash:'#'+f.writer.access.token},history:{replaceState(){}},localStorage:{getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)},fetch:fetchBrowser,setTimeout:(fn,ms)=>{const timer=setTimeout(fn,ms);timers.add(timer);return timer;},clearTimeout,console,URL});
+ let activeEditor;
+ const createRichEditor=async({markdown,onChange})=>{let value=markdown;return activeEditor={getMarkdown:()=>value,setReadonly(){},destroy:async()=>{},edit(text){value=text;onChange();}};};
+ const context=vm.createContext({createRichEditor,document,window,location:{hash:'#'+f.writer.access.token},history:{replaceState(){}},localStorage:{getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)},fetch:fetchBrowser,setTimeout:(fn,ms)=>{const timer=setTimeout(fn,ms);timers.add(timer);return timer;},clearTimeout,console,URL});
  t.after(()=>{for(const timer of timers)clearTimeout(timer);});
- vm.runInContext(await fs.readFile(path.join(project,'tools/writer/writer.js'),'utf8'),context);
+ const script=await fs.readFile(path.join(project,'tools/writer/writer.js'),'utf8');vm.runInContext(script.replace(/^import .*;$/gm,''),context);
  for(let i=0;i<100&&element('save-status').textContent!=='私人写作后台 · 仅本机';i++)await new Promise(resolve=>setTimeout(resolve,10));
  assert.equal(element('save-status').textContent,'私人写作后台 · 仅本机');await element('new').onclick();assert.equal(element('workspace').hidden,false);
- element('title').value='实时写作';element('body').value='第一段';element('body').listeners.input();
+ element('title').value='实时写作';activeEditor.edit('第一段');
  const started=new Promise(resolve=>saveStarted=resolve);blockNextSave=true;const save=element('save').onclick();await started;
- element('body').value='第一段\n\n继续写的第二段';element('body').listeners.input();releaseSave();await save;
+ activeEditor.edit('第一段\n\n继续写的第二段');releaseSave();await save;
  const docs=await f.api('documents');assert.equal(docs[0].body,'第一段\n\n继续写的第二段');assert.equal(storage.size,0);assert.equal(element('save-status').textContent,'已自动保存到本机');
- await element('new').onclick();assert.equal((await f.api('documents')).length,2);assert.equal(element('body').value,'');assert.match(element('preview').srcdoc,/未命名文章/);
+ await element('new').onclick();assert.equal((await f.api('documents')).length,2);assert.equal(activeEditor.getMarkdown(),'');
+});
+
+test('An uploaded article is not reported live until its public page is verified',async t=>{
+ const f=await fixture(t,{git:true,verifyOK:false});let doc=await f.api('new',{});doc=await f.api('save',{...doc,title:'等待公开页面',body:'文字'});
+ const result=await f.waitJob(await f.api('publish',{id:doc.id,revision:doc.revision}));assert.equal(result.status,'submitted');assert.match(result.message,/还未确认/);assert.equal(f.verified.length,1);
 });
