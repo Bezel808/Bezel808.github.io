@@ -6,7 +6,7 @@ if ! command -v node >/dev/null 2>&1; then
   read '?按回车关闭…'
   exit 1
 fi
-if [[ ! -d node_modules ]]; then
+if [[ ! -d node_modules/@milkdown/crepe || ! -d node_modules/esbuild ]]; then
   npm ci || { read '?安装失败，按回车关闭…'; exit 1; }
 fi
 node scripts/open-writer.mjs || { read '?打开失败，按回车关闭…'; exit 1; }
