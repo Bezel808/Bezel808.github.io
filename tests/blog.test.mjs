@@ -22,10 +22,12 @@ test('Unfinished feed includes only published fragments and uses the safe Markdo
  const root=await fs.mkdtemp(path.join(os.tmpdir(),'linus-fragments-'));
  try{
   await fs.mkdir(path.join(root,'content/posts'),{recursive:true});
-  await fs.writeFile(path.join(root,'content/posts/note.md'),source('category: Unfinished','## 卡在哪里\n\n<script>bad()</script>'));
+  await fs.writeFile(path.join(root,'content/posts/note.md'),source('category: Unfinished\nfragment: sketch','## 卡在哪里\n\n<script>bad()</script>'));
   await fs.writeFile(path.join(root,'content/posts/private.md'),source('category: Unfinished\ndraft: true','Private secret').replace('test-post','private-post'));
   await fs.writeFile(path.join(root,'content/posts/blog.md'),source().replace('test-post','regular-post'));
   await build(root);const feed=JSON.parse(await fs.readFile(path.join(root,'dist/blog/unfinished.json'),'utf8'));
-  assert.equal(feed.length,1);assert.equal(feed[0].slug,'test-post');assert.match(feed[0].html,/卡在哪里/);assert.doesNotMatch(feed[0].html,/<script>/);assert.doesNotMatch(JSON.stringify(feed),/Private secret|regular-post/);
+  assert.equal(feed.length,1);assert.equal(feed[0].slug,'test-post');assert.equal(feed[0].fragment,'sketch');assert.match(feed[0].html,/卡在哪里/);assert.doesNotMatch(feed[0].html,/<script>/);assert.doesNotMatch(JSON.stringify(feed),/Private secret|regular-post/);
  }finally{await fs.rm(root,{recursive:true,force:true});}
 });
+
+test('Paper assignment survives Markdown parsing and invalid assignments fail clearly',()=>{assert.equal(parsePost(source('fragment: question'),'a.md').fragment,'question');assert.throws(()=>parsePost(source('fragment: missing'),'a.md'),/fragment/);});
