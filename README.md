@@ -5,7 +5,7 @@
 - 网站地址：https://bezel808.github.io/
 - 博客直达：https://bezel808.github.io/blog/
 - 单击左四（较高的房子）打开整页博客，从下向上滑入。海岛标题下只保留 GitHub 链接。
-- 单击右侧水上小屋打开 **Travelog**，保留游记、照片和地图。
+- 单击右侧水上小屋打开 **Travelog**，显示世界地图和带日期的旅行短评；长游记放在 Blog。
 
 ## 最方便的方式：双击打开写作后台
 
@@ -94,7 +94,7 @@ npm run preview
 | 房屋位置、大小、朝向、岛屿地形 | `dist/harbour-village.js` |
 | 灯塔、小船、海水、固定镜头 | `dist/scene.js` |
 | 主页标题和链接 | `dist/index.html`、`dist/style.css` |
-| Travelog 的游记、照片、地图轨迹 | `dist/content/travel.json` |
+| Travelog 的到访地区、日期、短评 | `dist/content/travel.json` |
 
 头像、个人简介、About 正文和友链在 `content/site.json` 中修改；`authorName` 是博客左栏显示的名字（目前为 Bezel），`name` 保留网站名称；`bio` 留空就不显示简介，`friends` 留空就不显示友链。文章开头可加 `pinned: true` 置顶，可加 `updated: "2026-11-30"` 显示更新日期。
 
@@ -102,9 +102,16 @@ npm run preview
 
 ## 更新 Travelog
 
-在电脑上用浏览器打开 `tools/travel-editor.html`，载入 `dist/content/travel.json`，编辑游记、地图大头针和轨迹，然后导出新的 JSON，替换原文件。旅行照片放入 `dist/assets/travel/`，编辑器里填写对应路径。
+双击 **打开博客写作.command**，在左栏点 **旅行地图与短评**。
 
-这个编辑器只在本地导出文件；完成后仍需用 GitHub Desktop 提交并推送，网站才会更新。
+1. 选择国家，地图会放大并加载该国省份；再选择省份，或直接点省份地图落针。
+2. 填旅行日期与当地时间、地点名称（可选），写几句感想。
+3. 点 **保存记录**，它会先留在本机；点 **发布旅行地图** 才会上线。
+4. 点已有记录可修改；删除也先保存在本机，发布后才从公开地图移除。
+
+世界地图点亮到访国家，进入国家后点亮到访省份。访客点针查看短评，也能按国家/省份筛选记录。所有省级文件按需加载；没有地图 API 费用。数据来自 Natural Earth，边界版本与来源见 `dist/assets/map/SOURCES.md`。某些地区没有省级数据，会明确提示。国家选择器也包含地区及属地。
+
+游记正文、图片集请继续作为 Blog 文章发布。旧版的游记/照片字段仍保存在 JSON 中，但不再显示；`tools/travel-editor.html` 仅用于旧数据，不要再用它覆盖新版旅行记录。
 
 ## 公开范围与草稿
 
@@ -114,7 +121,7 @@ npm run preview
 
 ## 自动发布怎么工作
 
-你提交修改后，GitHub Actions 会安装固定版本的文章处理工具，读取 Markdown，生成博客页面，运行检查，然后把 `dist/` 发布到 GitHub Pages。
+你提交修改后，GitHub Actions 会安装固定版本的文章处理工具，读取 Markdown，生成博客页面，运行检查，然后把 `dist/` 发布到 GitHub Pages。纯文章、配图或旅行记录更新走轻量流程：只安装发布依赖、运行内容检查，不构建本地编辑器、不重复运行海岛动画测试；修改网站代码时仍运行完整测试。下载缓存会复用。GitHub 排队和最后的 Pages 部署仍需要等待，后台确认公开内容后才显示已上线。
 
 这借鉴了 Hexo“写 Markdown → 生成网页 → 自动发布”的方式，但保留了自定义海岛主页，并未改成 Hexo 模板。文章会生成独立网址，例如 `https://bezel808.github.io/blog/my-first-post/`，可以直接分享。
 
