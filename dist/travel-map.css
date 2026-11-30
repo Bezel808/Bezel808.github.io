@@ -21,3 +21,18 @@
 @media(max-width:600px){#travel-journal{inset:10px;width:calc(100vw - 20px);height:calc(100dvh - 20px);padding:28px 18px 20px}#travel-journal .travel-heading{align-items:flex-end;padding:4px 0 20px;gap:10px}#travel-journal .travel-heading h2{font-size:47px}.travel-stats{gap:13px}.travel-stat b{font-size:20px}.travel-stat small{font-size:6px;letter-spacing:.1em}.travel-atlas-layout{gap:4px}.map-toolbar{gap:3px;min-height:65px;padding-top:7px}.map-toolbar select{min-width:0;max-width:150px;font-size:11px}.map-status{flex-basis:100%;margin-left:0}.map-breadcrumb{font-size:10px}.map-compass{top:16px;right:18px}.map-legend{top:18px;left:14px;font-size:8px}.map-attribution{left:14px;bottom:17px;font-size:8px}.map-controls{bottom:14px;right:14px}.map-controls button{min-width:30px;height:30px}.travel-notes{grid-template-columns:1fr}.world-map>svg{min-height:290px;aspect-ratio:1.2}.map-caption{font-size:9px}.travel-notes-heading{margin-bottom:14px}}
 @media(prefers-reduced-motion:reduce){.map-area{transition:none}}
 .world-map>svg{outline:none}.world-map>svg:focus-visible{outline:1px solid #a9a9a9;outline-offset:-1px}
+
+/* The map stays in place while only the dated notes scroll. */
+#travel-journal[open]{display:flex;flex-direction:column;overflow:hidden}
+#travel-journal .travel-heading{flex-shrink:0}
+#travel-content{flex:1;min-height:0}
+#travel-journal .travel-atlas-layout{height:100%;min-height:0}
+#travel-journal .travel-map-section{display:flex;flex-direction:column;min-height:0}
+#travel-journal .map-toolbar,#travel-journal .map-caption{flex-shrink:0}
+#travel-journal .world-map{flex:1;min-height:0}
+#travel-journal .world-map>svg{height:100%;min-height:0;max-height:none;aspect-ratio:auto}
+#travel-journal .travel-notes-rail{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+#travel-journal .travel-notes-heading{flex-shrink:0}
+#travel-journal .travel-notes{flex:1;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:#626262 transparent;padding-right:10px;scroll-padding-block:12px}
+#travel-journal .travel-notes:focus-visible{outline:1px solid #858585;outline-offset:-1px}
+@media(max-width:1000px){#travel-journal .travel-atlas-layout{grid-template-rows:minmax(0,1fr) minmax(0,1fr)}#travel-journal .travel-notes{display:block}#travel-journal .travel-notes-rail{padding-top:12px}#travel-journal .travel-notes-heading{margin-bottom:12px}}
