@@ -40,7 +40,7 @@ export function createHouseEntrance({canvas,camera,house,opener,isOpen,onOpen,la
     const r=canvas.getBoundingClientRect(); pointer.set((event.clientX-r.left)/r.width*2-1,-(event.clientY-r.top)/r.height*2+1);
     ray.setFromCamera(pointer,camera);return ray.intersectObjects(meshes,false).length>0;
   }
-  const blocked=()=>document.body.classList.contains('blog-open')||document.querySelector('#travel-journal').open;
+  const blocked=()=>document.body.classList.contains('unfinished-open')||document.body.classList.contains('blog-open')||document.querySelector('#travel-journal').open;
   canvas.addEventListener('pointermove', event => {
     const over=!blocked()&&hit(event);setHover(over);
     canvas.dataset[hitKey]=String(over&&Boolean(onOpen));
