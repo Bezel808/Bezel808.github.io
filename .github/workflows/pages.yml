@@ -19,14 +19,26 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Detect content-only updates
+        id: changes
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: node scripts/content-update.mjs >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: npm
       - name: Install publishing tools
-        run: npm ci
+        run: npm ci --no-audit --no-fund ${{ steps.changes.outputs.content_only == 'true' && '--omit=dev' || '' }}
       - name: Build articles
-        run: npm run build
-      - name: Check blog and content
+        run: npm run build:site
+      - name: Check articles and travel records
+        if: steps.changes.outputs.content_only == 'true'
+        run: npm run test:content
+      - name: Check website code
+        if: steps.changes.outputs.content_only != 'true'
         run: npm test
       - name: Check travel content
         run: |
