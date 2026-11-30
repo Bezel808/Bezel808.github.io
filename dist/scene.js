@@ -4,9 +4,9 @@ import {createRoughGlass} from './rough-glass.js';
 import {createKeeperShack,createSoftBeacon} from './harbour-details.js';
 import {createVillageGround,createVillage,shorePoint,shoreSampleCount,terrainHeight} from './harbour-village.js';
 import {createHarbourAtmosphere,reduceHarbourFog} from './harbour-atmosphere.js';
-import {createTravelEntrance} from './travel-journal.js?v=20261130-unfinished';
-import {createHouseEntrance} from './house-entrance.js?v=20261130-unfinished';
-import {createBlogEntrance} from './blog-entrance.js?v=20261130-unfinished';
+import {createTravelEntrance} from './travel-journal.js?v=20261201-fragments';
+import {createUnfinishedEntrance} from './unfinished.js?v=20261201-fragments';
+import {createBlogEntrance} from './blog-entrance.js?v=20261201-fragments';
 
 // A procedural diorama: no video, keyframe clips, external models or textures.
 // Sea displacement and the boat's buoyancy share the same four wave functions.
@@ -248,11 +248,11 @@ function resize(){
  reflectionTarget.setSize(Math.min(innerWidth,768),Math.round(Math.min(innerWidth,768)*innerHeight/innerWidth));roughGlass.resize();
 }addEventListener('resize',resize);resize();
 const travelEntrance=createTravelEntrance({canvas,camera,house:village.getObjectByName('east-water-house')});
-// Content design is being explored; this room currently previews only its highlight and label.
-const unfinishedEntrance=createHouseEntrance({canvas,camera,house:keeperShack,opener:document.querySelector('#unfinished-door'),isOpen:()=>false,labelGap:6});
+const unfinishedEntrance=createUnfinishedEntrance({canvas,camera,house:keeperShack});
 const blogEntrance=createBlogEntrance({canvas,camera,house:village.getObjectByName('attic-house')});
 document.addEventListener('blogvisibilitychange',()=>{last=0});
-function animate(now){requestAnimationFrame(animate);if(!visible||document.body.classList.contains('blog-open'))return;let dt=last?Math.min((now-last)/1000,.05):0;last=now;if(!paused)time+=dt;
+document.addEventListener('unfinishedvisibilitychange',()=>{last=0});
+function animate(now){requestAnimationFrame(animate);if(!visible||(document.body.classList.contains('blog-open')||document.body.classList.contains('unfinished-open')))return;let dt=last?Math.min((now-last)/1000,.05):0;last=now;if(!paused)time+=dt;
  travelEntrance.update(dt);blogEntrance.update(dt);unfinishedEntrance.update(dt);
  uniforms.uTime.value=time;underwater.update(time);harbourAtmosphere.update(time);
  buoys.forEach(b=>{let x=b.x+Math.sin(time*.13+b.seed)*.12,z=b.z+Math.sin(time*.09+b.seed)*.12;b.group.position.set(x,seaHeight(x,z,time),z);b.group.rotation.x=(seaHeight(x,z+.5,time)-seaHeight(x,z-.5,time))*.55;b.group.rotation.z=(seaHeight(x-.5,z,time)-seaHeight(x+.5,z,time))*.55;b.light.material.opacity=.24+.12*Math.pow(Math.max(0,Math.sin(time*.7+b.seed)),4);});
