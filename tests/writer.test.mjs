@@ -7,6 +7,7 @@ import path from 'node:path';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {createWriter} from '../scripts/writer.mjs';
+import {build} from '../scripts/build-blog.mjs';
 const exec=promisify(execFile),project=path.resolve(import.meta.dirname,'..');
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jQ1sAAAAASUVORK5CYII=','base64');
 async function fixture(t,{git=false,pushFailure=false,verifyOK=true,workflowFailures=0}={}){
@@ -104,7 +105,7 @@ test('Writing UI saves the newest text even when a previous autosave is still in
  assert.equal(activeEditor,originalEditor);assert.equal(activeEditor.getMarkdown(),'切换前正在写的文字');
  await element('travel-editor-link').onclick();assert.equal(frameReloads,0);
  assert.equal(element('public-content-link').href,'https://bezel808.github.io/#travelog');
- await element('blog-editor-link').onclick();await element('new-fragment').onclick();assert.equal(element('category').value,'Unfinished');assert.equal((await f.api('documents')).filter(d=>d.category==='Unfinished').length,1);
+ await element('blog-editor-link').onclick();await element('new-fragment').onclick();assert.equal(element('category').value,'Unfinished');assert.equal(element('fragment').value,'envelope');element('fragment').value='question';activeEditor.edit('留在问题纸片里的话');await element('save').onclick();assert.equal((await f.api('documents')).find(d=>d.category==='Unfinished').fragment,'question');assert.equal((await f.api('documents')).filter(d=>d.category==='Unfinished').length,1);
 
 });
 
@@ -154,4 +155,15 @@ test('Travel records are private until published; updates use one file and rejec
  result=await f.waitJob(await f.api('travel/publish',{revision:draft.revision}));assert.equal(result.status,'published',result.message);
  remote=JSON.parse(await f.command(['--git-dir',f.remote,'show','main:dist/content/travel.json']));assert.equal(remote.visits.length,1);assert.equal(remote.visits[0].comment,'Updated note');
  const files=await f.command(['--git-dir',f.remote,'diff-tree','--no-commit-id','--name-only','-r','main']);assert.equal(files,'dist/content/travel.json');
+});
+
+test('Publishing and updating an Unfinished item preserves its paper assignment and safe body',async t=>{
+ const f=await fixture(t,{git:true});let doc=await f.api('new',{});
+ doc=await f.api('save',{...doc,title:'草图的说明',category:'Unfinished',fragment:'sketch',body:'第一版正文'});
+ let result=await f.waitJob(await f.api('publish',{id:doc.id,revision:doc.revision}));assert.equal(result.status,'published',result.message);
+ await build(f.root);let feed=JSON.parse(await fs.readFile(path.join(f.root,'dist/blog/unfinished.json'),'utf8'));assert.equal(feed[0].fragment,'sketch');
+ doc=(await f.api('documents')).find(d=>d.id===doc.id);assert.equal(doc.fragment,'sketch');
+ doc=await f.api('save',{...doc,fragment:'letter',body:'修改后的正文'});
+ result=await f.waitJob(await f.api('publish',{id:doc.id,revision:doc.revision}));assert.equal(result.status,'published',result.message);
+ await build(f.root);feed=JSON.parse(await fs.readFile(path.join(f.root,'dist/blog/unfinished.json'),'utf8'));assert.equal(feed.length,1);assert.equal(feed[0].fragment,'letter');assert.match(feed[0].html,/修改后的正文/);
 });
