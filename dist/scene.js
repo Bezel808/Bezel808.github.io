@@ -4,7 +4,7 @@ import {createRoughGlass} from './rough-glass.js';
 import {createKeeperShack,createSoftBeacon} from './harbour-details.js';
 import {createVillageGround,createVillage,shorePoint,shoreSampleCount,terrainHeight} from './harbour-village.js';
 import {createHarbourAtmosphere,reduceHarbourFog} from './harbour-atmosphere.js';
-import {createTravelEntrance} from './travel-journal.js?v=20261130-single-click';
+import {createTravelEntrance} from './travel-journal.js?v=20261130-atlas';
 import {createBlogEntrance} from './blog-entrance.js?v=20261130-single-click';
 
 // A procedural diorama: no video, keyframe clips, external models or textures.
