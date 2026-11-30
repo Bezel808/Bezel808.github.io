@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 concurrency:
@@ -36,6 +37,24 @@ jobs:
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist
+      - name: Wait until uploaded website is visible
+        uses: actions/github-script@v8
+        with:
+          retries: 3
+          script: |
+            for (let attempt = 0; attempt < 12; attempt++) {
+              const { data } = await github.rest.actions.listWorkflowRunArtifacts({
+                ...context.repo,
+                run_id: context.runId,
+              });
+              if (data.artifacts.some(item => item.name === 'github-pages' && !item.expired)) {
+                core.info('Uploaded website is available for deployment.');
+                return;
+              }
+              core.info('Waiting for GitHub to expose the uploaded website…');
+              await new Promise(resolve => setTimeout(resolve, 5000));
+            }
+            throw new Error('Uploaded website is not visible yet. Please rerun this workflow.');
       - name: Publish
         id: deployment
         uses: actions/deploy-pages@v4
