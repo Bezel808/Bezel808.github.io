@@ -6,7 +6,7 @@
 <title>LinusLab</title>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="assets/SpecialElite-Regular.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=20261130-unfinished">
 <link rel="stylesheet" href="travel-map.css?v=20261130-notes-scroll">
 <link rel="stylesheet" href="blog.css?v=20261130-rich-editor">
 </head>
@@ -18,6 +18,7 @@
 <div class="scene-controls"><button id="motion-toggle" aria-label="Pause the sea" aria-pressed="false" title="Pause the sea"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="motion-icon" d="M8 5v14M16 5v14"/></svg></button></div>
 <p id="scene-status" role="status">Finding the shore…</p>
 <button id="travel-door" class="house-door" aria-label="Open Travelog" aria-haspopup="dialog" aria-controls="travel-journal" aria-expanded="false">Travelog</button>
+<button id="unfinished-door" class="house-door" aria-label="Unfinished, room in preparation" aria-disabled="true">Unfinished</button>
 <button id="blog-door" class="house-door" data-open-blog aria-controls="blog-panel" aria-expanded="false" aria-label="Open Blog">Blog</button>
 </main>
 <section id="blog-panel" aria-label="Blog" aria-hidden="true" tabindex="-1" inert></section>
@@ -28,5 +29,5 @@
 </dialog>
 <script src="travel-atlas.js?v=20261130-atlas"></script>
 <script type="module" src="blog.js?v=20261130-single-click"></script>
-<script type="module" src="scene.js?v=20261130-notes-scroll"></script>
+<script type="module" src="scene.js?v=20261130-unfinished"></script>
 </body></html>
