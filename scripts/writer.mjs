@@ -8,6 +8,7 @@ import {promisify} from 'node:util';
 import {parse,stringify} from 'yaml';
 import {parsePost,page,build} from './build-blog.mjs';
 import {buildWriter,writerVersion} from './build-writer.mjs';
+import {normalizeTravel,normalizeVisits} from '../dist/travel-data.js';
 
 const execute=promisify(execFile);
 const project=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
@@ -35,9 +36,9 @@ export function imageExtension(buffer){
 }
 async function published(root){const result=[];for(const file of await fs.readdir(path.join(root,'content/posts'))){if(!file.endsWith('.md'))continue;const raw=await fs.readFile(path.join(root,'content/posts',file),'utf8');const post=parsePost(raw,file);if(post.draft)continue;const match=raw.replace(/\r\n/g,'\n').match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);const meta=parse(match[1]);result.push({id:'published-'+post.slug,...fields({...meta,slug:post.slug,date:post.date,body:match[2].replace(/^\n/,'')}),postFile:file,baseHash:hash(raw),revision:0,savedAt:null,published:true});}return result;}
 
-export async function verifyPublishedPage({url,sourceHash,sha}){
+export async function verifyPublishedPage({url,sourceHash,sha,kind}){
  for(let attempt=0;attempt<6;attempt++){
-  try{const response=await fetch(url+'?publication='+sha,{signal:AbortSignal.timeout(6000),redirect:'error',headers:{'Cache-Control':'no-cache'}});if(response.ok&&(await response.text()).includes(`<meta name="linuslab-post" content="${sourceHash}">`))return true;}catch{}
+  try{const response=await fetch(url+'?publication='+sha,{signal:AbortSignal.timeout(6000),redirect:'error',headers:{'Cache-Control':'no-cache'}});if(response.ok){const text=await response.text();if(kind==='travel'?hash(text)===sourceHash:text.includes(`<meta name="linuslab-post" content="${sourceHash}">`))return true;}}catch{}
   await new Promise(resolve=>setTimeout(resolve,1500));
  }
  return false;
@@ -52,6 +53,67 @@ export async function createWriter({root=project,port=4318,run=async(command,arg
  async function readDoc(id){const file=draftFile(id);if(await exists(file))return JSON.parse(await fs.readFile(file,'utf8'));const doc=(await published(root)).find(p=>p.id===id);if(!doc)throw fail('找不到这篇文章。',404);return doc;}
  async function saveDoc(input){return serial(async()=>{const previous=await readDoc(input.id);if(input.revision!==previous.revision)throw fail('这篇文章已在另一个窗口更新。请刷新后再编辑，当前文字仍保留在页面中。',409);const data=fields(input);if(previous.postFile&&data.slug!==previous.slug)throw fail('已发布文章的地址不能在这里修改。');const doc={...previous,...data,revision:previous.revision+1,hasChanges:true,savedAt:new Date().toISOString()};await atomic(draftFile(doc.id),JSON.stringify(doc));return doc;});}
  const persistJob=async job=>{jobs.set(job.id,job);await atomic(path.join(local,'jobs',job.id+'.json'),JSON.stringify(job));};
+ async function waitForDeployment(job,phase){
+   const started=Date.now();let complete=false,runId=null,retryCount=0,rerunAfter=0;
+   while(Date.now()-started<deployTimeout){
+    if(!runId){
+     const rows=JSON.parse(await run('gh',['run','list','--repo','Bezel808/Bezel808.github.io','--workflow','pages.yml','--commit',job.sha,'--limit','1','--json','databaseId,status,conclusion'],root));
+     runId=rows[0]?.databaseId;
+    }
+    if(runId){
+     job.actionsUrl=`https://github.com/Bezel808/Bezel808.github.io/actions/runs/${runId}`;
+     const action=JSON.parse(await run('gh',['run','view',String(runId),'--repo','Bezel808/Bezel808.github.io','--json','attempt,status,conclusion'],root));
+     // A rerun keeps the same run ID. Ignore the previous attempt until GitHub exposes the new one.
+     if(action.attempt>rerunAfter&&action.status==='completed'){
+      if(action.conclusion==='success'){complete=true;break;}
+      if(retryCount>=1)throw fail('文章已上传，但重新发布仍未完成。草稿已保留，可查看发布记录后再重试。',500);
+      rerunAfter=action.attempt;retryCount++;job.retryCount=retryCount;
+      await run('gh',['run','rerun',String(runId),'--repo','Bezel808/Bezel808.github.io'],root);
+      await phase('retrying','上次发布未完成，正在重新生成并发布网页…');
+     }
+    }
+    await new Promise(resolve=>setTimeout(resolve,pollMs));
+   }
+   return complete;
+ }
+ async function readTravel(){
+  const file=path.join(local,'travel.json');if(await exists(file))return JSON.parse(await fs.readFile(file,'utf8'));
+  const raw=await fs.readFile(path.join(root,'dist/content/travel.json'),'utf8');
+  return {revision:0,baseHash:hash(raw),data:normalizeTravel(JSON.parse(raw)),hasChanges:false};
+ }
+ async function validateTravel(input,base=root){
+  const visits=normalizeVisits(input);const world=JSON.parse(await fs.readFile(path.join(base,'dist/assets/map/world.geojson'),'utf8'));
+  const countries=new Map(world.features.map(f=>[f.properties.id,f.properties.name]));const regions=new Map();
+  for(const visit of visits){
+   if(!countries.has(visit.country))throw fail('找不到这个国家，请重新选择。');
+   if(!regions.has(visit.country))regions.set(visit.country,JSON.parse(await fs.readFile(path.join(base,'dist/assets/map/adm1',visit.country+'.geojson'),'utf8')).features);
+   const region=regions.get(visit.country).find(f=>f.properties.id===visit.region);if(!region)throw fail('省级行政区与国家不匹配，请重新选择。');
+   visit.countryName=countries.get(visit.country);visit.regionName=region.properties.name;
+  }
+  return visits;
+ }
+ async function publishTravel(job,snapshot){
+  const git=(args,cwd=root)=>run('git',args,cwd);let worktree,terminal;
+  const phase=async(status,message)=>{Object.assign(job,{status,message});await persistJob(job)};
+  try{
+   await phase('preparing','正在检查旅行记录…');
+   const remote=await git(['remote','get-url','origin']);if(!/^(?:https:\/\/github\.com\/|git@github\.com:)Bezel808\/Bezel808\.github\.io(?:\.git)?\/?$/i.test(remote))throw fail('发布目标不是你的个人网站，已停止。');
+   await git(['fetch','origin','main']);worktree=path.join(local,'worktrees',job.id);await fs.mkdir(path.dirname(worktree),{recursive:true,mode:0o700});await git(['worktree','add','--detach',worktree,'origin/main']);
+   const relative='dist/content/travel.json',target=path.join(worktree,relative),previous=await fs.readFile(target,'utf8');
+   const data={...snapshot.data,visits:await validateTravel(snapshot.data.visits,worktree)},raw=JSON.stringify(data,null,2)+'\n';
+   if(hash(previous)!==snapshot.baseHash&&hash(previous)!==hash(raw))throw fail('线上旅行记录已有其他修改，请重新打开最新记录后再发布。',409);
+   await fs.writeFile(target,raw);await git(['add','--',relative],worktree);
+   if(await git(['diff','--cached','--name-only'],worktree))await git(['-c','user.name=Linus Bao','-c','user.email=180863250+Bezel808@users.noreply.github.com','commit','-m','更新旅行地图：点亮到访地区并展示日期和短评','-m','文件：'+relative],worktree);
+   job.sha=await git(['rev-parse','HEAD'],worktree);job.sourceHash=hash(raw);await phase('uploading','正在上传旅行记录…');await git(['push','origin','HEAD:main'],worktree);job.submitted=true;job.url='https://bezel808.github.io/#travelog';
+   await serial(async()=>{const latest=await readTravel();await atomic(path.join(local,'travel.json'),JSON.stringify({...latest,baseHash:hash(raw),hasChanges:true,publicationStatus:'pending',revision:latest.revision+1}))});
+   await phase('deploying','旅行记录已上传，正在等待网站更新…');let complete=await waitForDeployment(job,phase);
+   if(complete){await phase('verifying','正在确认公开地图中的旅行记录…');complete=await verifyPublished({url:'https://bezel808.github.io/content/travel.json',sourceHash:hash(raw),sha:job.sha,kind:'travel'})}
+   await serial(async()=>{const latest=await readTravel();await atomic(path.join(local,'travel.json'),JSON.stringify({...latest,hasChanges:!complete||JSON.stringify(latest.data)!==JSON.stringify(data),publicationStatus:complete?'published':'pending',revision:latest.revision+1}))});
+   terminal=[complete?'published':'submitted',complete?'旅行地图已更新。':'已上传，公开地图尚未确认更新。'];
+   try{await git(['fetch','origin','main']);if(!(await git(['status','--porcelain'])))await git(['merge','--ff-only','origin/main'])}catch{}
+  }catch(error){terminal=['error',error.message];}
+  finally{if(worktree){try{await git(['worktree','remove','--force',worktree])}catch{}}activeJob=null;await phase(...terminal)}
+ }
  async function publishJob(job,doc){
   const git=(args,cwd=root)=>run('git',args,cwd);let worktree,terminal;
   const phase=async(status,message)=>{Object.assign(job,{status,message});await persistJob(job);};
@@ -87,26 +149,7 @@ export async function createWriter({root=project,port=4318,run=async(command,arg
    // Persist successful submission before waiting for Pages; a network interruption is not a lost draft.
    await serial(async()=>{const latest=await readDoc(doc.id);await atomic(draftFile(doc.id),JSON.stringify({...latest,...(latest.revision===doc.revision?{body,cover}:{}),postFile,baseHash:hash(markdown),publicationStatus:'pending',hasChanges:true,revision:latest.revision+1,submittedAt:new Date().toISOString()}));});
    await phase('deploying','文章已上传，正在等待网站更新…');
-   const started=Date.now();let complete=false,runId=null,retryCount=0,rerunAfter=0;
-   while(Date.now()-started<deployTimeout){
-    if(!runId){
-     const rows=JSON.parse(await run('gh',['run','list','--repo','Bezel808/Bezel808.github.io','--workflow','pages.yml','--commit',job.sha,'--limit','1','--json','databaseId,status,conclusion'],root));
-     runId=rows[0]?.databaseId;
-    }
-    if(runId){
-     job.actionsUrl=`https://github.com/Bezel808/Bezel808.github.io/actions/runs/${runId}`;
-     const action=JSON.parse(await run('gh',['run','view',String(runId),'--repo','Bezel808/Bezel808.github.io','--json','attempt,status,conclusion'],root));
-     // A rerun keeps the same run ID. Ignore the previous attempt until GitHub exposes the new one.
-     if(action.attempt>rerunAfter&&action.status==='completed'){
-      if(action.conclusion==='success'){complete=true;break;}
-      if(retryCount>=1)throw fail('文章已上传，但重新发布仍未完成。草稿已保留，可查看发布记录后再重试。',500);
-      rerunAfter=action.attempt;retryCount++;job.retryCount=retryCount;
-      await run('gh',['run','rerun',String(runId),'--repo','Bezel808/Bezel808.github.io'],root);
-      await phase('retrying','上次发布未完成，正在重新生成并发布网页…');
-     }
-    }
-    await new Promise(resolve=>setTimeout(resolve,pollMs));
-   }
+   let complete=await waitForDeployment(job,phase);
    if(complete){await phase('verifying','网站构建完成，正在确认公开文章…');complete=await verifyPublished({url:job.url,sourceHash:hash(markdown),sha:job.sha});}
    await serial(async()=>{const latest=await readDoc(doc.id);await atomic(draftFile(doc.id),JSON.stringify({...latest,publicationStatus:complete?'published':'pending',...(complete?{published:true,publishedAt:new Date().toISOString()}:{}),hasChanges:!complete||hash(source(latest))!==hash(markdown),revision:latest.revision+1}));});
    terminal=[complete?'published':'submitted',complete?'已发布，大家可以访问这篇文章了。':'文章已上传，公开页面还未确认更新。请稍后查看文章或发布记录。'];
@@ -131,6 +174,17 @@ export async function createWriter({root=project,port=4318,run=async(command,arg
    if(req.method==='GET'&&['/writer.css','/writer.js'].includes(route))return await serve(res,path.join(root,'.writer/ui'),route.slice(1));
    const cookie=req.headers.cookie?.split(';').map(v=>v.trim()).find(v=>v.startsWith('writer='))?.slice(7);
    if(!equal(cookie,session))throw fail('请双击“打开博客写作”启动这个私人后台。',401);
+   if(route==='/api/travel'&&req.method==='GET')return json(res,await readTravel());
+   if(route==='/api/travel'&&req.method==='POST'){
+    const input=JSON.parse((await body(req)).toString());return json(res,await serial(async()=>{const previous=await readTravel();if(input.revision!==previous.revision)throw fail('旅行记录已在另一个窗口更新，请刷新后再编辑。',409);const doc={...previous,data:{...previous.data,visits:await validateTravel(input.visits)},revision:previous.revision+1,hasChanges:true};await atomic(path.join(local,'travel.json'),JSON.stringify(doc));return doc}));
+   }
+   if(route==='/api/travel/publish'&&req.method==='POST'){
+    const input=JSON.parse((await body(req,1000)).toString());const doc=await readTravel();if(doc.revision!==input.revision)throw fail('旅行记录已经更新，请保存后重试。',409);if(activeJob)throw fail('正在发布其他内容，请稍等。',409);
+    const job={id:randomUUID(),kind:'travel',status:'queued',message:'准备发布旅行记录…',createdAt:new Date().toISOString()};activeJob=job.id;await persistJob(job);json(res,job,202);void publishTravel(job,doc);return;
+   }
+   if(req.method==='GET'&&route==='/travel')return await serve(res,path.join(root,'tools/writer'),'travel.html');
+   if(req.method==='GET'&&route==='/travel-editor.js')return await serve(res,path.join(root,'tools/writer'),'travel-editor.js');
+   if(req.method==='GET'&&['/travel-atlas.js','/travel-map.css','/travel-data.js'].includes(route))return await serve(res,path.join(root,'dist'),route.slice(1));
    if(route==='/api/documents'&&req.method==='GET')return json(res,await documents());
    if(route==='/api/jobs'&&req.method==='GET'){const id=url.searchParams.get('id');if(!slugPattern.test(id||''))throw fail('无效的发布记录。');const job=jobs.get(id)||JSON.parse(await fs.readFile(path.join(local,'jobs',id+'.json'),'utf8'));return json(res,job);}
    if(route==='/api/new'&&req.method==='POST'){const date=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Shanghai'});const id=randomUUID();const doc={id,...fields({title:'',date,slug:'post-'+date+'-'+id.slice(0,6),body:''}),revision:0,published:false,savedAt:new Date().toISOString()};await atomic(draftFile(id),JSON.stringify(doc));return json(res,doc,201);}
