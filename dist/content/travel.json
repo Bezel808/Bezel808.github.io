@@ -1,5 +1,9 @@
 {
   "title": "Travelog",
   "entries": [],
-  "map": {"pins": [], "routes": []}
+  "map": {
+    "pins": [],
+    "routes": []
+  },
+  "visits": []
 }
