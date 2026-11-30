@@ -29,6 +29,8 @@ export function parsePost(source, filename) {
   if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))throw new Error(`${filename}：slug 请使用小写英文、数字和短横线。`);
   if(meta.draft!==undefined&&typeof meta.draft!=='boolean')throw new Error(`${filename}：draft 请使用 true 或 false，不要加引号。`);
   const category=String(meta.category??'Notes'), body=match[2];
+  const fragment=String(meta.fragment??'');
+  if(fragment&&!['envelope','sketch','photograph','question','letter'].includes(fragment))throw new Error(`${filename}：fragment 请选择五件纸件之一。`);
  const cover=String(meta.cover??''),coverAlt=String(meta.coverAlt??''),coverPosition=Number(meta.coverPosition??50);
  if(cover&&!/^\/(?:assets\/blog|draft-assets)\/[a-zA-Z0-9_-]+\.(?:png|jpe?g|gif|webp)$/.test(cover))throw new Error(`${filename}：封面请使用本地上传的图片。`);
  if(!Number.isFinite(coverPosition)||coverPosition<0||coverPosition>100)throw new Error(`${filename}：封面位置需要在 0 到 100 之间。`);
@@ -37,7 +39,7 @@ export function parsePost(source, filename) {
     const title=tokens[i+1]?.content??'',id=`section-${toc.length+1}`;tokens[i].attrSet('id',id);toc.push({title,id,level:Number(tokens[i].tag.slice(1))});
   }
   const plain=body.replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1').replace(/[#*`>_~]/g,'').replace(/\s+/g,' ').trim();
-  return {cover,coverAlt,coverPosition,sourceHash:createHash('sha256').update(source).digest('hex'),title:meta.title.trim(),date,slug,category,draft:meta.draft===true,summary:String(meta.summary??plain.slice(0,180)),pinned:meta.pinned===true,updated:/^\d{4}-\d{2}-\d{2}$/.test(String(meta.updated??''))?String(meta.updated):'',html:md.renderer.render(tokens,md.options,{}),toc};
+  return {fragment,cover,coverAlt,coverPosition,sourceHash:createHash('sha256').update(source).digest('hex'),title:meta.title.trim(),date,slug,category,draft:meta.draft===true,summary:String(meta.summary??plain.slice(0,180)),pinned:meta.pinned===true,updated:/^\d{4}-\d{2}-\d{2}$/.test(String(meta.updated??''))?String(meta.updated):'',html:md.renderer.render(tokens,md.options,{}),toc};
 }
 const coverMarkup=post=>post.cover?`<div class="blog-cover"><img src="${escape(post.cover)}" alt="${escape(post.coverAlt||post.title)}" style="object-position:50% ${post.coverPosition}%"></div>`:'';
 const link=post=>`/blog/${post.slug}/`;
@@ -71,7 +73,7 @@ export async function build(root=path.resolve(path.dirname(fileURLToPath(import.
  await fs.writeFile(path.join(output,'index.html'),page(posts,null,site));
  await fs.mkdir(path.join(output,'about'));await fs.writeFile(path.join(output,'about/index.html'),page(posts,{slug:'about',title:'About',toc:[]},site));
  for(const p of posts){await fs.mkdir(path.join(output,p.slug));await fs.writeFile(path.join(output,p.slug,'index.html'),page(posts,p,site));}
- const fragments=posts.filter(p=>p.category.trim().toLowerCase()==='unfinished').sort((a,b)=>(b.updated||b.date).localeCompare(a.updated||a.date)).map(({slug,title,date,updated,html,summary,cover,coverAlt,coverPosition})=>({slug,title,date,updated,html,summary,cover,coverAlt,coverPosition}));
+ const fragments=posts.filter(p=>p.category.trim().toLowerCase()==='unfinished').sort((a,b)=>(b.updated||b.date).localeCompare(a.updated||a.date)).map(({slug,title,date,updated,html,summary,cover,coverAlt,coverPosition,fragment})=>({slug,title,date,updated,html,summary,cover,coverAlt,coverPosition,fragment}));
  await fs.writeFile(path.join(output,'unfinished.json'),JSON.stringify(fragments));
  console.log(`已生成博客：${posts.length} 篇公开文章。草稿不会生成网页。`);return posts;
 }
