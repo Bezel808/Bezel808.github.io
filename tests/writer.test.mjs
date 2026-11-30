@@ -121,3 +121,24 @@ test('A failed update keeps the previous live timestamp and remains marked as un
  f.workflow.failures=2;doc=await f.api('save',{...doc,body:'第二版'});assert.equal((await f.waitJob(await f.api('publish',{id:doc.id,revision:doc.revision}))).status,'error');
  doc=(await f.api('documents'))[0];assert.equal(doc.published,true);assert.equal(doc.publishedAt,previous);assert.equal(doc.publicationStatus,'failed');assert.equal(doc.hasChanges,true);assert.equal(doc.body,'第二版');
 });
+
+test('Travel records are private until published; updates use one file and reject stale or mismatched regions',async t=>{
+ const f=await fixture(t,{git:true});
+ await fs.mkdir(path.join(f.root,'dist/content'),{recursive:true});await fs.writeFile(path.join(f.root,'dist/content/travel.json'),JSON.stringify({title:'Travelog',entries:[],visits:[],map:{pins:[],routes:[]}}));
+ await fs.mkdir(path.join(f.root,'dist/assets/map/adm1'),{recursive:true});
+ await fs.writeFile(path.join(f.root,'dist/assets/map/world.geojson'),JSON.stringify({features:[{properties:{id:'CHN',name:'China'}}]}));
+ await fs.writeFile(path.join(f.root,'dist/assets/map/adm1/CHN.geojson'),JSON.stringify({features:[{properties:{id:'CN-HB',name:'Hubei'}}]}));
+ await f.command(['add','dist']);await f.command(['commit','-m','Map fixture']);await f.command(['push','origin','main']);
+ assert.equal((await fetch(f.base+'/api/travel')).status,401);
+ let draft=await f.api('travel');const visit={id:'trip-a',date:'2026-11-30T16:00',country:'CHN',region:'CN-HB',lat:30.5,lon:114.3,comment:'River walk'};
+ assert.equal((await f.request('/api/travel',{revision:0,visits:[{...visit,region:'USA-CA'}]})).status,400);
+ draft=await f.api('travel',{revision:draft.revision,visits:[visit]});assert.equal(draft.data.visits[0].regionName,'Hubei');
+ assert.equal((await f.request('/api/travel',{revision:0,visits:[]})).status,409);
+ assert.equal(JSON.parse(await fs.readFile(path.join(f.root,'dist/content/travel.json'))).visits.length,0);
+ let result=await f.waitJob(await f.api('travel/publish',{revision:draft.revision}));assert.equal(result.status,'published',result.message);assert.equal(f.verified[0].kind,'travel');
+ let remote=JSON.parse(await f.command(['--git-dir',f.remote,'show','main:dist/content/travel.json']));assert.equal(remote.visits[0].comment,'River walk');
+ draft=await f.api('travel');assert.equal(draft.hasChanges,false);draft=await f.api('travel',{revision:draft.revision,visits:[{...draft.data.visits[0],comment:'Updated note'}]});
+ result=await f.waitJob(await f.api('travel/publish',{revision:draft.revision}));assert.equal(result.status,'published',result.message);
+ remote=JSON.parse(await f.command(['--git-dir',f.remote,'show','main:dist/content/travel.json']));assert.equal(remote.visits.length,1);assert.equal(remote.visits[0].comment,'Updated note');
+ const files=await f.command(['--git-dir',f.remote,'diff-tree','--no-commit-id','--name-only','-r','main']);assert.equal(files,'dist/content/travel.json');
+});
