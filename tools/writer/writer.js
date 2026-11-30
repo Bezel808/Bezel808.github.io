@@ -48,3 +48,5 @@ $('add-cover').onclick=$('change-cover').onclick=()=>$('cover-input').click();$(
 window.addEventListener('beforeunload',e=>{if(dirty||saving||uploading||current&&rich&&data().body!==current.body){e.preventDefault();e.returnValue='';}});document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='s'){e.preventDefault();flush().catch(showError);}});
 async function start(){const token=location.hash.slice(1);history.replaceState(null,'','/');if(token)await api('session',{token});await refresh();controls();status('私人写作后台 · 仅本机');const pending=localStorage.getItem('writer-active-job');if(documents.length)await select(documents[0].id);if(pending)await followJob(pending);}
 start().catch(error=>{$('welcome-message').textContent=error.message;notice(error.message,true);status('请双击“打开博客写作”重新打开');});
+
+$('travel-editor-link').onclick=e=>{e.preventDefault();if(busy||uploading)return;flush().then(()=>location.assign('/travel')).catch(showError);};
