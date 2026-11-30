@@ -75,7 +75,7 @@ test('Writing UI saves the newest text even when a previous autosave is still in
  const {default:vm}=await import('node:vm');const f=await fixture(t);const elements=new Map(),timers=new Set(),storage=new Map();let browserCookie='',blockNextSave=false,releaseSave,saveStarted;
  class Element{
   constructor(){this.value='';this.checked=false;this.disabled=false;this.hidden=false;this.textContent='';this.children=[];this.listeners={};this.dataset={};this.style={};this.classList={toggle(){},add(){},remove(){}};this.contentDocument={documentElement:{scrollTop:0}};this.contentWindow={scrollTo(){}};}
-  replaceChildren(...children){this.children=children;}append(...children){this.children.push(...children);}setAttribute(name,value){this[name]=value;}removeAttribute(name){delete this[name];}addEventListener(name,fn){this.listeners[name]=fn;}focus(){}setRangeText(text,start,end){this.value=this.value.slice(0,start)+text+this.value.slice(end);this.selectionStart=this.selectionEnd=start+text.length;}
+  replaceChildren(...children){this.children=children;}append(...children){this.children.push(...children);}setAttribute(name,value){this[name]=value;}getAttribute(name){return this[name]??null;}removeAttribute(name){delete this[name];}addEventListener(name,fn){this.listeners[name]=fn;}focus(){}setRangeText(text,start,end){this.value=this.value.slice(0,start)+text+this.value.slice(end);this.selectionStart=this.selectionEnd=start+text.length;}
  }
  const element=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id);};
  element('form').elements=['title','date','category','slug','summary','pinned','body'].map(element);
@@ -93,6 +93,18 @@ test('Writing UI saves the newest text even when a previous autosave is still in
  activeEditor.edit('第一段\n\n继续写的第二段');releaseSave();await save;
  const docs=await f.api('documents');assert.equal(docs[0].body,'第一段\n\n继续写的第二段');assert.equal(storage.size,0);assert.equal(element('save-status').textContent,'已自动保存到本机');
  await element('new').onclick();assert.equal((await f.api('documents')).length,2);assert.equal(activeEditor.getMarkdown(),'');
+ // Switching to Travelog flushes the newest Blog text without destroying either editor.
+ activeEditor.edit('切换前正在写的文字');const originalEditor=activeEditor;
+ await element('travel-editor-link').onclick();
+ assert.equal(element('blog-panel').hidden,true);assert.equal(element('travel-panel').hidden,false);
+ assert.equal(element('travel-frame').src,'/travel?embedded=1');
+ assert.equal((await f.api('documents')).some(doc=>doc.body==='切换前正在写的文字'),true);
+ const frame=element('travel-frame');let frameReloads=0;Object.defineProperty(frame,'src',{get:()=>'/travel?embedded=1',set:()=>frameReloads++});
+ await element('blog-editor-link').onclick();assert.equal(element('blog-panel').hidden,false);
+ assert.equal(activeEditor,originalEditor);assert.equal(activeEditor.getMarkdown(),'切换前正在写的文字');
+ await element('travel-editor-link').onclick();assert.equal(frameReloads,0);
+ assert.equal(element('public-content-link').href,'https://bezel808.github.io/#travelog');
+
 });
 
 test('An uploaded article is not reported live until its public page is verified',async t=>{
