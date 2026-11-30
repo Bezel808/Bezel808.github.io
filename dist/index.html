@@ -6,9 +6,10 @@
 <title>LinusLab</title>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="assets/SpecialElite-Regular.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=20261130-unfinished">
+<link rel="stylesheet" href="style.css?v=20261201-fragments">
 <link rel="stylesheet" href="travel-map.css?v=20261130-notes-scroll">
 <link rel="stylesheet" href="blog.css?v=20261130-rich-editor">
+<link rel="stylesheet" href="unfinished.css?v=20261201-fragments">
 </head>
 <body>
 <main id="ocean-view" tabindex="-1" aria-label="A fishing boat drifts on a misty sea, beside a lighthouse, timber landing and floating channel markers.">
@@ -18,16 +19,27 @@
 <div class="scene-controls"><button id="motion-toggle" aria-label="Pause the sea" aria-pressed="false" title="Pause the sea"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="motion-icon" d="M8 5v14M16 5v14"/></svg></button></div>
 <p id="scene-status" role="status">Finding the shore…</p>
 <button id="travel-door" class="house-door" aria-label="Open Travelog" aria-haspopup="dialog" aria-controls="travel-journal" aria-expanded="false">Travelog</button>
-<button id="unfinished-door" class="house-door" aria-label="Unfinished, room in preparation" aria-disabled="true">Unfinished</button>
+<button id="unfinished-door" class="house-door" aria-label="Open Unfinished" aria-controls="unfinished-panel" aria-expanded="false">Unfinished</button>
 <button id="blog-door" class="house-door" data-open-blog aria-controls="blog-panel" aria-expanded="false" aria-label="Open Blog">Blog</button>
 </main>
 <section id="blog-panel" aria-label="Blog" aria-hidden="true" tabindex="-1" inert></section>
+<section id="unfinished-panel" aria-label="Unfinished" aria-hidden="true" tabindex="-1" inert>
+  <header class="uf-header"><h2>Unfinished</h2><button type="button" data-uf-close>Back to harbour</button></header>
+  <p class="uf-message" role="status" hidden></p>
+  <div class="uf-board" aria-label="Fragments"></div>
+</section>
+<dialog id="unfinished-inspector" aria-labelledby="uf-inspect-title">
+  <header class="uf-inspect-bar"><h2 id="uf-inspect-title"></h2><button type="button" data-put-back>Put back <span aria-hidden="true">×</span></button></header>
+  <div class="uf-inspect-layout"><div class="uf-inspect-visual"></div><article class="uf-reading" hidden></article></div>
+  <footer class="uf-inspect-footer"><button type="button" data-step="-1" aria-label="Previous fragment">Previous</button><span class="uf-position"></span><button type="button" data-step="1" aria-label="Next fragment">Next</button></footer>
+</dialog>
 <dialog id="travel-journal" aria-labelledby="travel-title">
   <button class="travel-close" aria-label="Close Travelog">×</button>
   <header class="travel-heading"><h2 id="travel-title">Travelog</h2></header>
   <section id="travel-content" aria-live="polite"></section>
 </dialog>
 <script src="travel-atlas.js?v=20261130-atlas"></script>
-<script type="module" src="blog.js?v=20261130-single-click"></script>
-<script type="module" src="scene.js?v=20261130-unfinished"></script>
+<script type="module" src="blog.js?v=20261201-fragments"></script>
+<script type="module" src="unfinished.js?v=20261201-fragments"></script>
+<script type="module" src="scene.js?v=20261201-fragments"></script>
 </body></html>
