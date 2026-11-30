@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="../dist/travel-map.css"><style>select{font:inherit;padding:10px;width:100%;background:white;border:1px solid #aaa}.map-caption{color:#555}.world-map button{margin:0}.world-map svg{max-height:none}.pin-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}.map-item{padding:12px;border:1px solid #ccc;margin:12px 0}.route-stops{display:flex;flex-wrap:wrap;gap:5px}</style>
 <script src="../dist/travel-map.js"></script>
 <script>
-let entries=[],dirty=false,mapData={pins:[],routes:[]},activeRoute="",mapView;
+let loaded={},entries=[],dirty=false,mapData={pins:[],routes:[]},activeRoute="",mapView;
 const $=id=>document.getElementById(id);
 const el=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e};
 function field(parent,label,value,change,multi=false){const l=el('label',label),input=el(multi?'textarea':'input');input.value=value??'';input.addEventListener('input',()=>{change(input.value);dirty=true});l.append(input);parent.append(l)}
@@ -35,14 +35,14 @@ $('title').oninput=()=>{dirty=true};
 $('import').onchange=async e=>{
  try{if(!e.target.files[0])return;if(dirty&&!confirm('打开文件会替换当前未下载的草稿，继续吗？'))return;
  const d=JSON.parse(await e.target.files[0].text());if(!Array.isArray(d.entries)||d.entries.some(t=>!t||typeof t.title!=='string'||(t.paragraphs&&!Array.isArray(t.paragraphs))||(t.photos&&(!Array.isArray(t.photos)||t.photos.some(p=>!p||typeof p.src!=='string')))))throw Error();
- entries=d.entries;$('title').value=d.title||'Travelog';mapData=readMap(d.map);activeRoute='';dirty=false;render();renderMapForms();$('notice').textContent='已打开。下载后，请用新文件替换 dist/content/travel.json。';
+ loaded=d;entries=d.entries;$('title').value=d.title||'Travelog';mapData=readMap(d.map);activeRoute='';dirty=false;render();renderMapForms();$('notice').textContent='已打开。下载后，请用新文件替换 dist/content/travel.json。';
  }catch{$('notice').textContent='无法读取，请选择有效的 travel.json 文件。'}finally{e.target.value=''}
 };
 $('save').onclick=()=>{
  if(entries.some(t=>!t.title.trim())){$('notice').textContent='请给每段旅程填写标题。';return}
  if(entries.some(t=>(t.photos||[]).some(p=>!/^assets\/travel\/[\w./ -]+\.(avif|webp|png|jpe?g)$/i.test(p.src)||p.src.includes('..')))){$('notice').textContent='请检查照片文件名，支持 JPG、PNG、WebP、AVIF。';return}
  if(mapData.pins.some(p=>!Number.isFinite(p.lat)||!Number.isFinite(p.lon)||Math.abs(p.lat)>90||Math.abs(p.lon)>180)){$('notice').textContent='请检查经纬度：纬度 -90 至 90，经度 -180 至 180。';return}
- const url=URL.createObjectURL(new Blob([JSON.stringify({title:$('title').value,entries,map:mapData},null,2)+'\n'],{type:'application/json'}));
+ const url=URL.createObjectURL(new Blob([JSON.stringify({...loaded,title:$('title').value,entries,map:mapData},null,2)+'\n'],{type:'application/json'}));
  const a=el('a');a.href=url;a.download='travel.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);dirty=false;$('notice').textContent='已下载。请替换 dist/content/travel.json，照片另行复制；本次操作还未更新公开网站。';
 };
 
