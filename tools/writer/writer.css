@@ -9,3 +9,5 @@
 @media(max-width:800px){.workspace-nav{grid-template-columns:1fr 1fr;margin:0 0 12px}.workspace-nav button{padding:8px 12px}#blog-library{max-height:130px}#travel-library{display:none}#travel-panel{height:calc(100dvh - 150px);min-height:600px}.library:has(#travel-editor-link[aria-pressed=true]){max-height:none}}
 
 .new-fragment{margin:-12px 0 20px;text-align:left;border:0;font-size:13px;color:#60605b;padding:8px 10px}
+
+.metadata #fragment-field{flex-basis:260px}.metadata select{width:100%;font:inherit;color:inherit;background:transparent;border:0;border-bottom:1px solid #bdbdb6;padding:8px 0;min-height:40px}.metadata [hidden]{display:none!important}
