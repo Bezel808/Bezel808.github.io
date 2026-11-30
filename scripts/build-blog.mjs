@@ -71,6 +71,8 @@ export async function build(root=path.resolve(path.dirname(fileURLToPath(import.
  await fs.writeFile(path.join(output,'index.html'),page(posts,null,site));
  await fs.mkdir(path.join(output,'about'));await fs.writeFile(path.join(output,'about/index.html'),page(posts,{slug:'about',title:'About',toc:[]},site));
  for(const p of posts){await fs.mkdir(path.join(output,p.slug));await fs.writeFile(path.join(output,p.slug,'index.html'),page(posts,p,site));}
+ const fragments=posts.filter(p=>p.category.trim().toLowerCase()==='unfinished').sort((a,b)=>(b.updated||b.date).localeCompare(a.updated||a.date)).map(({slug,title,date,updated,html,summary,cover,coverAlt,coverPosition})=>({slug,title,date,updated,html,summary,cover,coverAlt,coverPosition}));
+ await fs.writeFile(path.join(output,'unfinished.json'),JSON.stringify(fragments));
  console.log(`已生成博客：${posts.length} 篇公开文章。草稿不会生成网页。`);return posts;
 }
 if(process.argv[1]&&fileURLToPath(import.meta.url)===path.resolve(process.argv[1]))await build();
