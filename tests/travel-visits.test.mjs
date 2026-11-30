@@ -13,3 +13,9 @@ test('Only article text, blog images and travel records qualify for the lightwei
  assert.equal(contentOnly(['content/posts/test.md','dist/assets/blog/image.webp','dist/content/travel.json']),true);
  for(const files of [[],['package-lock.json'],['scripts/build-blog.mjs'],['content/site.json'],['content/posts/a.md','dist/harbour.js'],['dist/assets/blog/code.js']])assert.equal(contentOnly(files),false);
 });
+
+test('Travel notes sort by visit time newest first, including same-day times, without rewriting input',()=>{
+ const input=[{...visit,id:'old',date:'2024-06-30T09:45'},{...visit,id:'morning',date:'2024-10-31T07:10'},{...visit,id:'evening',date:'2024-10-31T19:20'},{...visit,id:'date-only',date:'2024-10-31'}];
+ assert.deepEqual(normalizeVisits(input).map(v=>v.id),['evening','morning','date-only','old']);
+ assert.deepEqual(input.map(v=>v.id),['old','morning','evening','date-only']);
+});
