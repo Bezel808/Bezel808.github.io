@@ -9,11 +9,11 @@ class Element extends EventTarget {
  blur(){this.dispatchEvent(new Event('blur'));}
 }
 const fire=(target,type,extra={})=>{const e=new Event(type);Object.assign(e,{clientX:400,clientY:300,button:0,pointerType:'mouse',...extra});target.dispatchEvent(e);};
-function setup(id='blog-door'){
+function setup(id='blog-door',preview=false){
  const doc=new Element();doc.body=new Element();doc.querySelector=()=>({open:false});globalThis.document=doc;globalThis.window=new EventTarget();globalThis.matchMedia=()=>({matches:false});
  const canvas=new Element(),opener=new Element(id);const camera=new THREE.PerspectiveCamera(45,4/3,.1,100);camera.position.set(0,0,10);camera.lookAt(0,0,0);camera.updateMatrixWorld();
  const house=new THREE.Group(),mesh=new THREE.Mesh(new THREE.BoxGeometry(2,2,2),new THREE.MeshStandardMaterial({emissive:0x050505,emissiveIntensity:.3}));house.add(mesh);let opened=0;
- const entrance=createHouseEntrance({canvas,camera,house,opener,isOpen:()=>false,onOpen:()=>opened++});
+ const entrance=createHouseEntrance({canvas,camera,house,opener,isOpen:()=>false,onOpen:preview?undefined:()=>opened++});
  return {doc,canvas,opener,entrance,mesh,opened:()=>opened,selected:()=>opener.classes.has('is-selected')};
 }
 
@@ -40,4 +40,12 @@ test('Dragging, cancelled touches, right clicks and clicks outside do not open a
 });
 test('A page already open blocks a click, and pointer focus alone never pins the label',()=>{
  const s=setup();fire(s.opener,'focus');assert.equal(s.selected(),false);s.doc.body.classes.add('blog-open');click(s.canvas);assert.equal(s.opened(),0);
+});
+
+test('Unfinished previews the same house highlight without opening an unapproved room or changing other entrances',()=>{
+ const s=setup('unfinished-door',true);fire(s.canvas,'pointermove');assert.equal(s.selected(),true);
+ assert.equal(s.canvas.dataset.unfinishedHit,'false');assert.equal(s.canvas.style.cursor,'default');
+ click(s.canvas);assert.equal(s.opened(),0);
+ s.canvas.dataset.travelHit='true';s.doc.dispatchEvent(new Event('house-entrances-reset'));
+ assert.equal(s.selected(),false);assert.equal(s.canvas.dataset.travelHit,'true');assert.equal(s.canvas.style.cursor,'pointer');
 });
