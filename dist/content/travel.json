@@ -1,9 +1,22 @@
 {
   "title": "Travelog",
-  "entries": [],
+  "visits": [
+    {
+      "id": "90e16022-3ee1-486a-b765-83a426227000",
+      "date": "2024-10-31T07:10",
+      "country": "KOR",
+      "region": "ne-1159313515",
+      "countryName": "South Korea",
+      "regionName": "Jeju",
+      "label": "",
+      "lat": 33.30336,
+      "lon": 126.69792,
+      "comment": "黑猪肉很好吃！小韩烤肉真的有说法的。当地人也很友好，海景也很好看～当地的一些古建也很有特色。\n提醒：在海边、乱石滩要小心，安全第一！出发海外旅游要准备好应急包！"
+    }
+  ],
   "map": {
     "pins": [],
     "routes": []
   },
-  "visits": []
+  "entries": []
 }
