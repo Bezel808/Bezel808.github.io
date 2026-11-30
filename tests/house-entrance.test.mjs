@@ -18,8 +18,8 @@ function setup(id='blog-door',preview=false){
 }
 
 const click=(canvas,pointerType='mouse')=>{fire(canvas,'pointerdown',{pointerType});fire(canvas,'pointerup',{pointerType});fire(canvas,'click',{pointerType});};
-test('Both Blog and Travelog open on their first complete mouse or touch click',()=>{
- for(const id of ['blog-door','travel-door'])for(const pointerType of ['mouse','touch']){
+test('Blog, Travelog and Unfinished open on their first complete mouse or touch click',()=>{
+ for(const id of ['blog-door','travel-door','unfinished-door'])for(const pointerType of ['mouse','touch']){
   const s=setup(id);fire(s.canvas,'pointermove',{pointerType});
   fire(s.canvas,'pointerdown',{pointerType});fire(s.canvas,'pointerup',{pointerType});
   assert.equal(s.opened(),0,'Do not change the page before the native click');
@@ -27,7 +27,7 @@ test('Both Blog and Travelog open on their first complete mouse or touch click',
  }
 });
 test('A reopened house still takes one click, without a hidden selection stage',()=>{
- for(const id of ['blog-door','travel-door']){const s=setup(id);click(s.canvas);assert.equal(s.opened(),1);s.doc.dispatchEvent(new Event('house-entrances-reset'));click(s.canvas);assert.equal(s.opened(),2);assert.equal(s.selected(),false);}
+ for(const id of ['blog-door','travel-door','unfinished-door']){const s=setup(id);click(s.canvas);assert.equal(s.opened(),1);s.doc.dispatchEvent(new Event('house-entrances-reset'));click(s.canvas);assert.equal(s.opened(),2);assert.equal(s.selected(),false);}
 });
 test('Pointer highlight fades after leaving, but permits crossing the gap to the label',t=>{
  t.mock.timers.enable({apis:['setTimeout']});const s=setup();fire(s.canvas,'pointermove');assert(s.selected());fire(s.canvas,'pointerleave');t.mock.timers.tick(179);assert(s.selected());fire(s.opener,'pointerenter');t.mock.timers.tick(100);assert(s.selected());fire(s.opener,'pointerleave');t.mock.timers.tick(181);assert.equal(s.selected(),false);s.entrance.update(1);assert(s.mesh.material.emissive.r<.002);
@@ -39,7 +39,7 @@ test('Dragging, cancelled touches, right clicks and clicks outside do not open a
  for(const action of ['drag','cancel','outside','right']){const s=setup();fire(s.canvas,'pointerdown',{button:action==='right'?2:0});if(action==='cancel')fire(s.canvas,'pointercancel');const clientX=action==='drag'?415:action==='outside'?0:400;fire(s.canvas,'pointerup',{clientX});fire(s.canvas,'click',{clientX});assert.equal(s.opened(),0);}
 });
 test('A page already open blocks a click, and pointer focus alone never pins the label',()=>{
- const s=setup();fire(s.opener,'focus');assert.equal(s.selected(),false);s.doc.body.classes.add('blog-open');click(s.canvas);assert.equal(s.opened(),0);
+ for(const state of ['blog-open','unfinished-open']){const s=setup();fire(s.opener,'focus');assert.equal(s.selected(),false);s.doc.body.classes.add(state);click(s.canvas);assert.equal(s.opened(),0);}
 });
 
 test('Unfinished previews the same house highlight without opening an unapproved room or changing other entrances',()=>{
