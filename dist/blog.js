@@ -12,10 +12,10 @@ function closeBlog(){
 }
 async function renderRoute(){
  const ticket=++sequence,open=isBlog(),wasOpen=panel.classList.contains('is-open');
- panel.classList.toggle('is-open',open);panel.inert=!open;panel.setAttribute('aria-hidden',String(!open));ocean.inert=open;
+ panel.classList.toggle('is-open',open);panel.inert=!open;panel.setAttribute('aria-hidden',String(!open));ocean.inert=open||/^#unfinished(?:\/|$)/.test(location.hash);
  document.body.classList.toggle('blog-open',open);document.dispatchEvent(new Event('blogvisibilitychange'));
  for(const link of document.querySelectorAll('[data-open-blog]'))link.setAttribute('aria-expanded',String(open));
- if(!open){document.title='LinusLab';panel.removeAttribute('aria-busy');if(wasOpen)ocean.focus({preventScroll:true});return;}
+ if(!open){if(!/^#unfinished(?:\/|$)/.test(location.hash))document.title='LinusLab';panel.removeAttribute('aria-busy');if(wasOpen)ocean.focus({preventScroll:true});return;}
  const url=routeURL();panel.setAttribute('aria-busy','true');
  if(!panel.children.length)panel.innerHTML='<div class="blog-panel-message">Loading…</div>';
  panel.focus({preventScroll:true});
