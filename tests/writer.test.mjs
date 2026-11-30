@@ -104,6 +104,7 @@ test('Writing UI saves the newest text even when a previous autosave is still in
  assert.equal(activeEditor,originalEditor);assert.equal(activeEditor.getMarkdown(),'切换前正在写的文字');
  await element('travel-editor-link').onclick();assert.equal(frameReloads,0);
  assert.equal(element('public-content-link').href,'https://bezel808.github.io/#travelog');
+ await element('blog-editor-link').onclick();await element('new-fragment').onclick();assert.equal(element('category').value,'Unfinished');assert.equal((await f.api('documents')).filter(d=>d.category==='Unfinished').length,1);
 
 });
 
