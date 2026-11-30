@@ -7,7 +7,7 @@
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="assets/SpecialElite-Regular.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="travel-map.css">
+<link rel="stylesheet" href="travel-map.css?v=20261130-atlas">
 <link rel="stylesheet" href="blog.css?v=20261130-rich-editor">
 </head>
 <body>
@@ -24,14 +24,9 @@
 <dialog id="travel-journal" aria-labelledby="travel-title">
   <button class="travel-close" aria-label="Close Travelog">×</button>
   <header class="travel-heading"><h2 id="travel-title">Travelog</h2></header>
-  <div class="travel-navigation"><nav aria-label="Travelog views"><button data-travel-view="journal" aria-pressed="true">Journal</button><button data-travel-view="photos" aria-pressed="false">Photos</button><button data-travel-view="map" aria-pressed="false">Map</button></nav></div>
   <section id="travel-content" aria-live="polite"></section>
 </dialog>
-<dialog id="travel-lightbox" aria-label="Photo viewer">
-  <button class="travel-close" aria-label="Close photo">×</button><figure></figure>
-  <div class="photo-navigation"><button data-step="-1" aria-label="Previous photo">Previous</button><span class="photo-count"></span><button data-step="1" aria-label="Next photo">Next</button></div>
-</dialog>
-<script src="travel-map.js"></script>
+<script src="travel-atlas.js?v=20261130-atlas"></script>
 <script type="module" src="blog.js?v=20261130-single-click"></script>
-<script type="module" src="scene.js?v=20261130-single-click"></script>
+<script type="module" src="scene.js?v=20261130-atlas"></script>
 </body></html>
