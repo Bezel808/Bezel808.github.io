@@ -9,21 +9,21 @@ import {promisify} from 'node:util';
 import {createWriter} from '../scripts/writer.mjs';
 const exec=promisify(execFile),project=path.resolve(import.meta.dirname,'..');
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jQ1sAAAAASUVORK5CYII=','base64');
-async function fixture(t,{git=false,pushFailure=false,verifyOK=true}={}){
+async function fixture(t,{git=false,pushFailure=false,verifyOK=true,workflowFailures=0}={}){
  const temp=await fs.mkdtemp(path.join(os.tmpdir(),'linus-writer-')),root=path.join(temp,'site'),remote=path.join(temp,'remote.git');
  await fs.mkdir(path.join(root,'content/posts'),{recursive:true});await fs.mkdir(path.join(root,'dist/assets/blog'),{recursive:true});await fs.writeFile(path.join(root,'content/posts/.gitkeep'),'');await fs.copyFile(path.join(project,'content/site.json'),path.join(root,'content/site.json'));await fs.copyFile(path.join(project,'dist/blog.css'),path.join(root,'dist/blog.css'));await fs.mkdir(path.join(root,'tools'),{recursive:true});await fs.cp(path.join(project,'tools/writer'),path.join(root,'tools/writer'),{recursive:true});await fs.writeFile(path.join(root,'.gitignore'),'.writer/\ndist/blog/\n');
  const command=async(args,cwd=root)=>(await exec('git',args,{cwd})).stdout.trim();
  if(git){await command(['init','--bare',remote],temp);await command(['init','-b','main']);await command(['config','user.name','Writer Test']);await command(['config','user.email','writer@example.test']);await command(['add','.']);await command(['commit','-m','Initial site']);await command(['remote','add','origin',remote]);await command(['push','-u','origin','main']);}
  await fs.cp(path.join(project,'.writer/ui'),path.join(root,'.writer/ui'),{recursive:true});
- let failPush=pushFailure;const verified=[];
- const run=async(cmd,args,cwd)=>{if(cmd==='gh'){if(args[0]==='auth')return 'ok';return JSON.stringify([{databaseId:123,status:'completed',conclusion:'success'}]);}if(args.join(' ')==='remote get-url origin')return 'https://github.com/Bezel808/Bezel808.github.io.git';if(args[0]==='push'&&failPush){failPush=false;throw new Error('测试网络中断');}return command(args,cwd);};
+ let failPush=pushFailure;const verified=[];const workflow={attempt:1,reruns:0,staleReads:0,failures:workflowFailures};
+ const run=async(cmd,args,cwd)=>{if(cmd==='gh'){if(args[0]==='auth')return 'ok';if(args[1]==='rerun'){workflow.attempt++;workflow.reruns++;workflow.staleReads=2;return '';}if(args[1]==='view'){const attempt=workflow.staleReads-->0?workflow.attempt-1:workflow.attempt;return JSON.stringify({attempt,status:'completed',conclusion:attempt<=workflow.failures?'failure':'success'});}return JSON.stringify([{databaseId:123,status:'completed',conclusion:workflow.attempt<=workflow.failures?'failure':'success'}]);}if(args.join(' ')==='remote get-url origin')return 'https://github.com/Bezel808/Bezel808.github.io.git';if(args[0]==='push'&&failPush){failPush=false;throw new Error('测试网络中断');}return command(args,cwd);};
  const writer=await createWriter({root,port:0,run,pollMs:1,deployTimeout:500,verifyPublished:async input=>{verified.push(input);return verifyOK;}});t.after(async()=>{await writer.close();await fs.rm(temp,{recursive:true,force:true});});
  const base=writer.access.origin;let cookie='';
  async function request(route,payload,{headers={},raw=false}={}){const response=await fetch(base+route,{method:payload===undefined?'GET':'POST',headers:{Cookie:cookie,...(payload===undefined?{}:{Origin:base,'Content-Type':raw?'application/octet-stream':'application/json'}),...headers},body:payload===undefined?undefined:raw?payload:JSON.stringify(payload)});return response;}
  const login=await request('/api/session',{token:writer.access.token});cookie=login.headers.get('set-cookie').split(';')[0];
  const api=async(route,payload,options)=>{const response=await request('/api/'+route,payload,options);const data=await response.json();assert.equal(response.status<400,true,JSON.stringify(data));return data;};
  async function waitJob(job){for(let i=0;i<200;i++){const status=await api('jobs?id='+job.id);if(['published','submitted','error'].includes(status.status))return status;await new Promise(resolve=>setTimeout(resolve,20));}throw new Error('Job did not finish');}
- return {root,remote,base,writer,request,api,command,waitJob,verified};
+ return {root,remote,base,writer,request,api,command,waitJob,verified,workflow};
 }
 test('Writer is loopback only; rejects unauthenticated, cross-origin and forged Host access',async t=>{
  const f=await fixture(t);assert.equal(f.writer.server.address().address,'127.0.0.1');
@@ -98,4 +98,26 @@ test('Writing UI saves the newest text even when a previous autosave is still in
 test('An uploaded article is not reported live until its public page is verified',async t=>{
  const f=await fixture(t,{git:true,verifyOK:false});let doc=await f.api('new',{});doc=await f.api('save',{...doc,title:'等待公开页面',body:'文字'});
  const result=await f.waitJob(await f.api('publish',{id:doc.id,revision:doc.revision}));assert.equal(result.status,'submitted');assert.match(result.message,/还未确认/);assert.equal(f.verified.length,1);
+});
+
+test('A failed deployment really reruns and ignores stale results from the previous attempt',async t=>{
+ const f=await fixture(t,{git:true,workflowFailures:1});let doc=await f.api('new',{});doc=await f.api('save',{...doc,title:'自动恢复发布',body:'新内容'});
+ const result=await f.waitJob(await f.api('publish',{id:doc.id,revision:doc.revision}));assert.equal(result.status,'published',result.message);assert.equal(f.workflow.reruns,1);assert.equal(f.verified.length,1);
+ const latest=(await f.api('documents'))[0];assert.equal(latest.publicationStatus,'published');assert.equal(latest.hasChanges,false);
+});
+test('Retrying identical content after failed deployment retries GitHub, without creating another article commit',async t=>{
+ const f=await fixture(t,{git:true,workflowFailures:2});let doc=await f.api('new',{});doc=await f.api('save',{...doc,title:'重新发布原内容',body:'无需改文字就能重试'});
+ let result=await f.waitJob(await f.api('publish',{id:doc.id,revision:doc.revision}));assert.equal(result.status,'error');doc=(await f.api('documents'))[0];assert.equal(doc.publicationStatus,'failed');assert.equal(doc.published,false);assert.equal(doc.hasChanges,true);assert.equal(doc.publishedAt,undefined);
+ const before=await f.command(['--git-dir',f.remote,'rev-parse','main']);result=await f.waitJob(await f.api('publish',{id:doc.id,revision:doc.revision}));assert.equal(result.status,'published',result.message);assert.equal(f.workflow.reruns,2);assert.equal(await f.command(['--git-dir',f.remote,'rev-parse','main']),before);
+});
+test('The Pages workflow waits for eventual artifact visibility before deploying',async()=>{
+ const {parse}=await import('yaml');const yaml=parse(await fs.readFile(path.join(project,'.github/workflows/pages.yml'),'utf8'));const steps=yaml.jobs.deploy.steps;const waitIndex=steps.findIndex(step=>step.name==='Wait until uploaded website is visible');assert.ok(waitIndex>steps.findIndex(step=>step.uses?.startsWith('actions/upload-pages-artifact')));assert.ok(waitIndex<steps.findIndex(step=>step.name==='Publish'));assert.equal(yaml.permissions.actions,'read');
+ const execute=Object.getPrototypeOf(async()=>{}).constructor;let requests=0,waits=0;await new execute('github','context','core','setTimeout',steps[waitIndex].with.script)({rest:{actions:{listWorkflowRunArtifacts:async()=>({data:{artifacts:++requests===1?[]:[{name:'github-pages',expired:false}]}})}}},{repo:{owner:'test',repo:'site'},runId:1},{info(){}},resolve=>{waits++;resolve();});assert.equal(requests,2);assert.equal(waits,1);
+});
+
+test('A failed update keeps the previous live timestamp and remains marked as unpublished changes',async t=>{
+ const f=await fixture(t,{git:true});let doc=await f.api('new',{});doc=await f.api('save',{...doc,title:'已发布的文章',body:'第一版'});
+ assert.equal((await f.waitJob(await f.api('publish',{id:doc.id,revision:doc.revision}))).status,'published');doc=(await f.api('documents'))[0];const previous=doc.publishedAt;
+ f.workflow.failures=2;doc=await f.api('save',{...doc,body:'第二版'});assert.equal((await f.waitJob(await f.api('publish',{id:doc.id,revision:doc.revision}))).status,'error');
+ doc=(await f.api('documents'))[0];assert.equal(doc.published,true);assert.equal(doc.publishedAt,previous);assert.equal(doc.publicationStatus,'failed');assert.equal(doc.hasChanges,true);assert.equal(doc.body,'第二版');
 });
