@@ -1,3 +1,4 @@
+import {animatePapers} from './paper-motion.js?v=20261201-paper-v2';
 import {createHouseEntrance} from './house-entrance.js?v=20261201-fragments';
 
 const panel=document.querySelector('#unfinished-panel');
@@ -12,11 +13,17 @@ export const objects=[
  {id:'object-envelope',title:'An unsent letter',art:'envelope'},
  {id:'object-sketch',title:'Halfway there',art:'sketch'},
  {id:'object-photograph',title:'A nearly kept memory',art:'photograph'},
- {id:'object-fragment',title:'Words left behind',art:'fragment'},
  {id:'object-question',title:'Still no answer',art:'question'},
  {id:'object-letter',title:'A different path',art:'letter'},
 ];
 let items=[],loaded=false,loadPromise,sequence=0,activeId='',focusSource=null,tiltFrame=0;
+let stopBoardMotion=()=>{},stopInspectMotion=()=>{},openedAt=0,motionTicket=0;
+async function enterBoard(){
+ const ticket=++motionTicket;stopBoardMotion();
+ await Promise.all([...board.querySelectorAll('img')].map(img=>img.decode?.().catch(()=>{})));
+ if(ticket!==motionTicket||!isOpen()||inspector.open||document.hidden)return;
+ stopBoardMotion=animatePapers([...board.querySelectorAll('.uf-piece')],{reduced:reduced.matches,delay:Math.max(0,180-(performance.now()-openedAt))});
+}
 const isOpen=()=>/^#unfinished(?:\/|$)/.test(location.hash);
 const node=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;};
 function navigate(hash,kind,replace=false){
@@ -36,15 +43,15 @@ function resetTilt(){
  const tilt=inspector.querySelector('.uf-tilt');if(tilt){tilt.style.setProperty('--rx','0deg');tilt.style.setProperty('--ry','0deg');}
 }
 function closeInspection(){
- resetTilt();if(inspector.open)inspector.close();activeId='';panel.classList.remove('is-inspecting');
+ stopInspectMotion();resetTilt();if(inspector.open)inspector.close();activeId='';panel.classList.remove('is-inspecting');
  focusSource?.focus({preventScroll:true});focusSource=null;
 }
-function artImage(item,cls=''){const image=node('img',cls);image.src=assets+item.art+'.webp';image.alt='';image.draggable=false;image.decoding='async';return image;}
+function artImage(item,cls=''){const image=node('img',cls);image.src=assets+item.art+'.webp?v=20261201-hq';image.alt='';image.draggable=false;image.decoding='async';return image;}
 function renderBoard(){
  board.replaceChildren();
  items.forEach((item,i)=>{
-  const slot=node('div','uf-slot');slot.dataset.art=item.art;slot.style.setProperty('--delay',`${.46+(i%6)*.055}s`);
-  const piece=node('div','uf-piece');piece.style.setProperty('--turn',`${[-3,2,-4,3,-2,4][i%6]}deg`);
+  const slot=node('div','uf-slot');slot.dataset.art=item.art;
+  const piece=node('div','uf-piece');piece.style.setProperty('--turn',`${[-3,2,-4,-2,4][i]}deg`);
   const button=node('button','uf-object');button.type='button';button.dataset.fragment=item.id;button.setAttribute('aria-label','Inspect '+item.title);button.setAttribute('aria-haspopup','dialog');
   button.append(artImage(item,'uf-object-image'),node('span','uf-object-label',item.title));
   button.addEventListener('click',()=>{focusSource=button;navigate('#unfinished/'+item.id,'item');});
@@ -59,7 +66,7 @@ async function load(){
    const response=await fetch('/blog/unfinished.json',{cache:'no-cache'});if(!response.ok)throw Error('Unavailable');
    const posts=await response.json();if(!Array.isArray(posts))throw Error('Invalid fragments');
    // Published Markdown is rendered by the same safe compiler as Blog. Private drafts never enter this feed.
-   items=posts.length?posts.map((p,i)=>({...p,id:p.slug,art:p.art||objects[i%objects.length].art})):objects.map(item=>({...item,study:true}));
+   items=objects.map(item=>({...item,entries:posts.filter(p=>(p.fragment||'envelope')===item.art)}));
    loaded=true;renderBoard();message.hidden=true;
   }catch{
    message.replaceChildren(document.createTextNode('Unable to load fragments. '));
@@ -69,17 +76,27 @@ async function load(){
 }
 function inspect(item){
  if(activeId===item.id&&inspector.open)return;
- resetTilt();activeId=item.id;focusSource=[...board.querySelectorAll('[data-fragment]')].find(el=>el.dataset.fragment===item.id)||null;
+ stopBoardMotion();motionTicket++;resetTilt();activeId=item.id;focusSource=[...board.querySelectorAll('[data-fragment]')].find(el=>el.dataset.fragment===item.id)||null;
  const visual=inspector.querySelector('.uf-inspect-visual');visual.replaceChildren();
  const tilt=node('div','uf-tilt');
  for(let i=3;i>=1;i--){const edge=artImage(item,'uf-paper-edge');edge.style.transform=`translate3d(${i*.7}px,${i*.9}px,${-i*.8}px)`;edge.setAttribute('aria-hidden','true');tilt.append(edge);}
  const front=artImage(item,'uf-paper-front');front.alt=item.title;tilt.append(front);visual.append(tilt);
  inspector.querySelector('#uf-inspect-title').textContent=item.title;
- const body=inspector.querySelector('.uf-reading');body.replaceChildren();body.hidden=!item.html;
- if(item.html){const heading=node('h2','',item.title);const date=node('time','',item.updated||item.date);date.dateTime=item.updated||item.date;const prose=node('div','uf-prose');prose.innerHTML=item.html;if(item.cover){const cover=node('img','uf-reading-cover');cover.src=item.cover;cover.alt=item.coverAlt||'';cover.style.objectPosition=`50% ${item.coverPosition??50}%`;body.append(cover);}body.append(date,heading,prose);body.scrollTop=0;}
- inspector.classList.toggle('has-writing',!!item.html);
+ const body=inspector.querySelector('.uf-reading');body.replaceChildren();body.hidden=false;
+ const entries=item.entries||[];
+ body.append(node('p','uf-reading-kicker','UNFINISHED / '+String(items.findIndex(o=>o.id===item.id)+1).padStart(2,'0')));
+ if(!entries.length){body.append(node('h2','',item.title),node('p','uf-empty','No writing yet.'));}
+ for(const entry of entries){
+  const section=node('section','uf-entry');
+  const date=node('time','',entry.updated||entry.date);date.dateTime=entry.updated||entry.date;
+  const heading=node('h2','',entry.title);const prose=node('div','uf-prose');prose.innerHTML=entry.html;
+  if(entry.cover){const cover=node('img','uf-reading-cover');cover.src=entry.cover;cover.alt=entry.coverAlt||'';cover.style.objectPosition=`50% ${entry.coverPosition??50}%`;section.append(cover);}
+  section.append(date,heading,prose);body.append(section);
+ }
+ body.scrollTop=0;inspector.classList.add('has-writing');
  const index=items.findIndex(i=>i.id===item.id);inspector.querySelector('.uf-position').textContent=`${String(index+1).padStart(2,'0')} / ${String(items.length).padStart(2,'0')}`;
  panel.classList.add('is-inspecting');if(!inspector.open)inspector.showModal();
+ stopInspectMotion();stopInspectMotion=animatePapers([visual],{reduced:reduced.matches,inspection:true});
  inspector.querySelector('[data-put-back]').focus({preventScroll:true});
 }
 async function renderRoute(){
@@ -88,9 +105,10 @@ async function renderRoute(){
  opener.setAttribute('aria-expanded',String(open));document.body.classList.toggle('unfinished-open',open);
  ocean.inert=open||document.body.classList.contains('blog-open');
  document.dispatchEvent(new Event('house-entrances-reset'));document.dispatchEvent(new Event('unfinishedvisibilitychange'));
- if(!open){closeInspection();if(wasOpen){if(!document.body.classList.contains('blog-open'))document.title='LinusLab';ocean.focus({preventScroll:true});}return;}
- document.title='Unfinished · LinusLab';if(!wasOpen){panel.scrollTop=0;panel.querySelector('[data-uf-close]').focus({preventScroll:true});}
+ if(!open){motionTicket++;stopBoardMotion();closeInspection();if(wasOpen){if(!document.body.classList.contains('blog-open'))document.title='LinusLab';ocean.focus({preventScroll:true});}return;}
+ document.title='Unfinished · LinusLab';if(!wasOpen){openedAt=performance.now();panel.scrollTop=0;panel.querySelector('[data-uf-close]').focus({preventScroll:true});}
  await load();if(ticket!==sequence||!loaded)return;
+ if(!wasOpen||!board.dataset.animated){enterBoard();board.dataset.animated='true';}
  const id=location.hash.slice('#unfinished/'.length),item=items.find(item=>item.id===id);
  if(location.hash==='#unfinished'){closeInspection();return;}
  if(item)inspect(item);else{closeInspection();navigate('#unfinished','room',true);}
@@ -109,7 +127,8 @@ stage.addEventListener('pointermove',e=>{
  const r=stage.getBoundingClientRect(),x=Math.max(-1,Math.min(1,(e.clientX-r.left)/r.width*2-1)),y=Math.max(-1,Math.min(1,(e.clientY-r.top)/r.height*2-1));
  cancelAnimationFrame(tiltFrame);tiltFrame=requestAnimationFrame(()=>{const tilt=stage.querySelector('.uf-tilt');if(tilt){tilt.style.setProperty('--rx',`${-y*3}deg`);tilt.style.setProperty('--ry',`${x*4}deg`);}tiltFrame=0;});
 });
-stage.addEventListener('pointerleave',resetTilt);reduced.addEventListener('change',resetTilt);
+stage.addEventListener('pointerleave',resetTilt);reduced.addEventListener('change',()=>{resetTilt();if(reduced.matches){stopBoardMotion();stopInspectMotion();}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){stopBoardMotion();stopInspectMotion();}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&isOpen()&&!inspector.open){e.preventDefault();closeRoom();}});
 addEventListener('popstate',renderRoute);addEventListener('hashchange',renderRoute);renderRoute();
 export function createUnfinishedEntrance({canvas,camera,house}){
