@@ -81,23 +81,38 @@ export async function createWriter({root=project,port=4318,run=async(command,arg
    await fs.writeFile(path.join(worktree,relative),markdown);await build(worktree);
    // Only the selected post and images actually referenced by it enter commits.
    for(const file of [...uploadFiles,relative]){await git(['add','--',file],worktree);const changed=await git(['diff','--cached','--name-only'],worktree);if(changed)await git(['-c','user.name=Linus Bao','-c','user.email=180863250+Bezel808@users.noreply.github.com','commit','-m',file===relative?`${doc.postFile?'更新':'发布'}博客文章：${doc.title}`:`添加「${doc.title}」的配图`,'-m','文件：'+file],worktree);}
-   job.sha=await git(['rev-parse','HEAD'],worktree);
+   job.sha=await git(['rev-parse','HEAD'],worktree);job.sourceHash=hash(markdown);
    await phase('uploading','正在上传这篇文章和配图…');await git(['push','origin','HEAD:main'],worktree);
-   job.url='https://bezel808.github.io/blog/'+doc.slug+'/';job.actionsUrl='https://github.com/Bezel808/Bezel808.github.io/actions';
+   job.submitted=true;job.url='https://bezel808.github.io/blog/'+doc.slug+'/';job.actionsUrl='https://github.com/Bezel808/Bezel808.github.io/actions';
    // Persist successful submission before waiting for Pages; a network interruption is not a lost draft.
-   await serial(async()=>{const latest=await readDoc(doc.id);if(latest.revision===doc.revision){await atomic(draftFile(doc.id),JSON.stringify({...latest,body,cover,postFile,baseHash:hash(markdown),published:true,hasChanges:false,revision:latest.revision+1,publishedAt:new Date().toISOString()}));}});
+   await serial(async()=>{const latest=await readDoc(doc.id);await atomic(draftFile(doc.id),JSON.stringify({...latest,...(latest.revision===doc.revision?{body,cover}:{}),postFile,baseHash:hash(markdown),publicationStatus:'pending',hasChanges:true,revision:latest.revision+1,submittedAt:new Date().toISOString()}));});
    await phase('deploying','文章已上传，正在等待网站更新…');
-   const started=Date.now();let complete=false;
+   const started=Date.now();let complete=false,runId=null,retryCount=0,rerunAfter=0;
    while(Date.now()-started<deployTimeout){
-    const rows=JSON.parse(await run('gh',['run','list','--repo','Bezel808/Bezel808.github.io','--workflow','pages.yml','--commit',job.sha,'--limit','1','--json','databaseId,status,conclusion'],root));
-    const action=rows[0];if(action){job.actionsUrl=`https://github.com/Bezel808/Bezel808.github.io/actions/runs/${action.databaseId}`;if(action.status==='completed'){if(action.conclusion!=='success')throw fail('文章已上传，但网站构建失败。点击“查看发布记录”可查看原因。',500);complete=true;break;}}
+    if(!runId){
+     const rows=JSON.parse(await run('gh',['run','list','--repo','Bezel808/Bezel808.github.io','--workflow','pages.yml','--commit',job.sha,'--limit','1','--json','databaseId,status,conclusion'],root));
+     runId=rows[0]?.databaseId;
+    }
+    if(runId){
+     job.actionsUrl=`https://github.com/Bezel808/Bezel808.github.io/actions/runs/${runId}`;
+     const action=JSON.parse(await run('gh',['run','view',String(runId),'--repo','Bezel808/Bezel808.github.io','--json','attempt,status,conclusion'],root));
+     // A rerun keeps the same run ID. Ignore the previous attempt until GitHub exposes the new one.
+     if(action.attempt>rerunAfter&&action.status==='completed'){
+      if(action.conclusion==='success'){complete=true;break;}
+      if(retryCount>=1)throw fail('文章已上传，但重新发布仍未完成。草稿已保留，可查看发布记录后再重试。',500);
+      rerunAfter=action.attempt;retryCount++;job.retryCount=retryCount;
+      await run('gh',['run','rerun',String(runId),'--repo','Bezel808/Bezel808.github.io'],root);
+      await phase('retrying','上次发布未完成，正在重新生成并发布网页…');
+     }
+    }
     await new Promise(resolve=>setTimeout(resolve,pollMs));
    }
    if(complete){await phase('verifying','网站构建完成，正在确认公开文章…');complete=await verifyPublished({url:job.url,sourceHash:hash(markdown),sha:job.sha});}
+   await serial(async()=>{const latest=await readDoc(doc.id);await atomic(draftFile(doc.id),JSON.stringify({...latest,publicationStatus:complete?'published':'pending',...(complete?{published:true,publishedAt:new Date().toISOString()}:{}),hasChanges:!complete||hash(source(latest))!==hash(markdown),revision:latest.revision+1}));});
    terminal=[complete?'published':'submitted',complete?'已发布，大家可以访问这篇文章了。':'文章已上传，公开页面还未确认更新。请稍后查看文章或发布记录。'];
    // Bring the user's checkout forward only when it has no unrelated edits or local commits.
    try{await git(['fetch','origin','main']);if(!(await git(['status','--porcelain'])))await git(['merge','--ff-only','origin/main']);}catch{/* Publishing already succeeded; never reset the user's local work. */}
-  }catch(error){terminal=['error',error.message];}
+  }catch(error){if(job.submitted)await serial(async()=>{const latest=await readDoc(doc.id);await atomic(draftFile(doc.id),JSON.stringify({...latest,publicationStatus:'failed',hasChanges:true,revision:latest.revision+1}));});terminal=['error',error.message];}
   finally{if(worktree){try{await git(['worktree','remove','--force',worktree]);}catch{}}activeJob=null;await phase(...terminal);}
  }
  async function body(req,limit=1400000){let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>limit)throw fail('文件太大，请压缩后再试（图片最多 15 MB）。',413);chunks.push(chunk);}return Buffer.concat(chunks);}
