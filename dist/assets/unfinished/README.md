@@ -1,9 +1,11 @@
-# Unfinished paper objects
+# Unfinished 纸件素材
 
-These six transparent WebP cutouts come directly from the user-approved grayscale concept image, generated with OpenAI image generation in this conversation. The user explicitly requested reuse by cropping. Only paper boundaries were isolated and compressed; the letterforms, folds, drawings and photographs remain from that reference.
+2026-12-01 使用内置图片生成工具逐件生成五张独立高清图片，替换旧版截图裁片。
 
-Original concept: `exec-e89f3d11-887d-4280-963a-f4eacd1f7c67.png` (1586 × 992), also supplied by the user as `codex-clipboard-a0711f61-d055-4a0d-b579-0474c7c30e25.png`.
+- envelope.webp：旧信封，1683 × 935。
+- sketch.webp：原版未完成建筑线稿的高清修复，1467 × 1072。
+- photograph.webp：海上照片与衬纸，1536 × 1024。
+- question.webp：有划去文字的问题纸片，1536 × 1024。
+- letter.webp：原版叠纸与稀疏线稿的高清修复，1496 × 1051。
 
-Reference concept prompt: A monochrome personal website called Unfinished, arranged as an open drawer of unsent letters, partial sketches, photographs and unresolved fragments; charcoal background, paper artifacts, soft tactile shadows. Short text and imagery are fictional visual examples, not the owner's personal history.
-
-`envelope.webp`, `sketch.webp`, `photograph.webp`, `fragment.webp`, `question.webp`, `letter.webp` are display surfaces. The website adds thickness and gentle inspection movement separately. The generated interior background was not used.
+完整提示词见 generation-prompts.json。原始 PNG 保留在本机 Codex generated_images 目录；站点使用同尺寸 WebP，保留透明通道，按需加载。图上英文是物品装饰，实际文章文字由现有写作页发布，保持可选择、可访问。
