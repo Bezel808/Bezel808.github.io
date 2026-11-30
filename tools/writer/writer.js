@@ -46,7 +46,28 @@ $('new').onclick=$('start').onclick=()=>newPost().catch(showError);$('save').onc
 $('image').onclick=()=>$('image-input').click();$('image-input').onchange=()=>{images([...$('image-input').files]).catch(showError);$('image-input').value='';};
 $('add-cover').onclick=$('change-cover').onclick=()=>$('cover-input').click();$('cover-input').onchange=()=>{setCover($('cover-input').files[0]).catch(showError);$('cover-input').value='';};$('remove-cover').onclick=()=>{cover='';coverView();changed();};$('position-cover').onclick=()=>{$('cover-position-control').hidden=!$('cover-position-control').hidden;};$('cover-position').addEventListener('input',()=>{coverView();changed();});$('cover-alt').addEventListener('input',()=>{coverView();changed();});
 window.addEventListener('beforeunload',e=>{if(dirty||saving||uploading||current&&rich&&data().body!==current.body){e.preventDefault();e.returnValue='';}});document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='s'){e.preventDefault();flush().catch(showError);}});
-async function start(){const token=location.hash.slice(1);history.replaceState(null,'','/');if(token)await api('session',{token});await refresh();controls();status('私人写作后台 · 仅本机');const pending=localStorage.getItem('writer-active-job');if(documents.length)await select(documents[0].id);if(pending)await followJob(pending);}
+async function start(){const token=location.hash.slice(1);history.replaceState(null,'','/');if(token)await api('session',{token});await refresh();$('blog-editor-link').disabled=false;$('travel-editor-link').disabled=false;controls();status('私人写作后台 · 仅本机');const pending=localStorage.getItem('writer-active-job');if(documents.length)await select(documents[0].id);if(pending)await followJob(pending);}
 start().catch(error=>{$('welcome-message').textContent=error.message;notice(error.message,true);status('请双击“打开博客写作”重新打开');});
 
-$('travel-editor-link').onclick=e=>{e.preventDefault();if(busy||uploading)return;flush().then(()=>location.assign('/travel')).catch(showError);};
+// Keep the rich editor and map alive when switching, including active publication jobs.
+let workspaceSection='blog',switching=false;
+async function switchWorkspace(section){
+ if(switching||section===workspaceSection)return;
+ switching=true;
+ try{
+  if(section==='travel'){
+   if(loading||uploading){status('请等图片保存完成后再切换。');return;}
+   await flush();
+   const frame=$('travel-frame');if(!frame.getAttribute('src'))frame.src='/travel?embedded=1';
+  }
+  workspaceSection=section;const travel=section==='travel';
+  $('blog-panel').hidden=travel;$('blog-library').hidden=travel;
+  $('travel-panel').hidden=!travel;$('travel-library').hidden=!travel;
+  $('blog-editor-link').setAttribute('aria-pressed',String(!travel));$('travel-editor-link').setAttribute('aria-pressed',String(travel));
+  $('public-content-link').href='https://bezel808.github.io/#'+(travel?'travelog':'blog');
+  $('public-content-link').textContent=travel?'查看公开足迹':'查看公开博客';
+  document.title=travel?'Bezel · Travelog 写作':'Bezel · Blog 写作';
+ }finally{switching=false;}
+}
+$('travel-editor-link').onclick=()=>switchWorkspace('travel').catch(showError);
+$('blog-editor-link').onclick=()=>switchWorkspace('blog').catch(showError);
