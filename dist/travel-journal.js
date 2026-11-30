@@ -21,13 +21,14 @@ async function render(){
  document.querySelector('#travel-title').textContent=data.title;
  content.replaceChildren();
  const layout=node('div','travel-atlas-layout'),section=node('div','travel-map-section'),rail=node('aside','travel-notes-rail'),list=node('div','travel-notes'),railHeader=node('div','travel-notes-heading');
+ list.tabIndex=0;list.setAttribute('role','region');list.setAttribute('aria-label','Travel notes, newest first');
  railHeader.append(node('span','', 'FIELD NOTES'),node('span','travel-note-count',String(data.visits.length).padStart(2,'0')));rail.append(railHeader,list);layout.append(section,rail);content.append(layout);
  const countries=new Set(data.visits.map(v=>v.country)),regions=new Set(data.visits.map(v=>v.country+':'+v.region));
  let stats=dialog.querySelector('.travel-stats');if(!stats){stats=node('div','travel-stats');dialog.querySelector('.travel-heading').append(stats)}stats.replaceChildren();
  for(const [value,label] of [[countries.size,'COUNTRIES'],[regions.size,'REGIONS'],[data.visits.length,'VISITS']]){const item=node('span','travel-stat');item.append(node('b','',String(value).padStart(2,'0')),node('small','',label));stats.append(item)}
  renderNotes(list);
  atlas=await globalThis.LinusTravelAtlas.create(section,{visits:data.visits,pins:data.map.pins,onRegion(country,region){activeCountry=country;activeRegion=region;renderNotes(list);railHeader.lastChild.textContent=String(data.visits.filter(v=>(!country||v.country===country)&&(!region||v.region===region)).length).padStart(2,'0')},async onSelect(visit){
-  await atlas?.focusVisit(visit);activeCountry=visit.country;activeRegion='';renderNotes(list);const target=[...list.children].find(el=>el.dataset.visit===visit.id);for(const el of list.children)el.classList.toggle('is-selected',el===target);target?.scrollIntoView({behavior:'smooth',block:'nearest'});
+  await atlas?.focusVisit(visit);activeCountry=visit.country;activeRegion='';renderNotes(list);const target=[...list.children].find(el=>el.dataset.visit===visit.id);for(const el of list.children)el.classList.toggle('is-selected',el===target);if(target){const bounds=list.getBoundingClientRect(),note=target.getBoundingClientRect();const delta=note.top<bounds.top||note.height>list.clientHeight?note.top-bounds.top:Math.max(0,note.bottom-bounds.bottom);list.scrollTo({top:list.scrollTop+delta,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});}
  }});
 }
 async function load() {
