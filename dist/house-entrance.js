@@ -1,7 +1,9 @@
 import * as THREE from './vendor/three.module.js';
 
-// Blog and Travelog deliberately share this exact interaction and label placement.
+// Every harbour room shares the same highlight, label motion, and click handling.
 export function createHouseEntrance({canvas,camera,house,opener,isOpen,onOpen,labelGap=6}) {
+  const hitKey=opener.id==='blog-door'?'blogHit':opener.id==='travel-door'?'travelHit':'unfinishedHit';
+  const updateCursor=()=>{canvas.style.cursor=['blogHit','travelHit','unfinishedHit'].some(key=>canvas.dataset[key]==='true')?'pointer':'default';};
   house.updateWorldMatrix(true,true);
   const ray = new THREE.Raycaster(), pointer = new THREE.Vector2();
   const materials = [], meshes = [];
@@ -29,8 +31,8 @@ export function createHouseEntrance({canvas,camera,house,opener,isOpen,onOpen,la
   function reset(){
     clearTimeout(hideTimer);hideTimer=null;
     hovered=focused=false;down=null;amount=0;
-    canvas.dataset[opener.id==='blog-door'?'blogHit':'travelHit']='false';
-    canvas.style.cursor=canvas.dataset.blogHit==='true'||canvas.dataset.travelHit==='true'?'pointer':'default';
+    canvas.dataset[hitKey]='false';
+    updateCursor();
     for(const {material,base,intensity} of materials){material.emissive.copy(base);material.emissiveIntensity=intensity;}
     syncSelection();
   }
@@ -41,12 +43,12 @@ export function createHouseEntrance({canvas,camera,house,opener,isOpen,onOpen,la
   const blocked=()=>document.body.classList.contains('blog-open')||document.querySelector('#travel-journal').open;
   canvas.addEventListener('pointermove', event => {
     const over=!blocked()&&hit(event);setHover(over);
-    canvas.dataset[opener.id==='blog-door'?'blogHit':'travelHit']=String(over);
-    canvas.style.cursor=canvas.dataset.blogHit==='true'||canvas.dataset.travelHit==='true'?'pointer':'default';
+    canvas.dataset[hitKey]=String(over&&Boolean(onOpen));
+    updateCursor();
   });
   canvas.addEventListener('pointerleave', () => {
-    setHover(false);canvas.dataset[opener.id==='blog-door'?'blogHit':'travelHit']='false';
-    canvas.style.cursor=canvas.dataset.blogHit==='true'||canvas.dataset.travelHit==='true'?'pointer':'default';
+    setHover(false);canvas.dataset[hitKey]='false';
+    updateCursor();
   });
   canvas.addEventListener('pointerdown', event => {
     down=!blocked()&&event.button===0&&hit(event)?{x:event.clientX,y:event.clientY}:null;
@@ -57,7 +59,7 @@ export function createHouseEntrance({canvas,camera,house,opener,isOpen,onOpen,la
   canvas.addEventListener('click', event => {
     const activate=down&&!blocked()&&Math.hypot(event.clientX-down.x,event.clientY-down.y)<10&&hit(event);
     down=null;
-    if(activate){reset();onOpen();}
+    if(activate&&onOpen){reset();onOpen();}
     else if(!hit(event))reset();
   });
   opener.addEventListener('pointerenter',()=>setHover(true));opener.addEventListener('pointerleave',()=>setHover(false));
