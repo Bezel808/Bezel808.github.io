@@ -7,6 +7,7 @@ export function normalizeTravel(data) {
   if (!data || !Array.isArray(data.entries)) throw new Error('Travel entries must be an array');
   return {
     title: typeof data.title === 'string' ? data.title : 'Travelog',
+    visits: normalizeVisits(data.visits ?? []),
     map: normalizeMap(data.map),
     entries: data.entries.map((entry) => {
       if (!entry || typeof entry.title !== 'string') throw new Error('Each trip needs a title');
@@ -22,6 +23,22 @@ export function normalizeTravel(data) {
       };
     }),
   };
+}
+
+// A visit is a dated, geolocated short note, independent of long-form blog posts.
+export function normalizeVisits(visits) {
+  if (!Array.isArray(visits) || visits.length > 5000) throw new Error('旅行记录格式不正确。');
+  const ids = new Set();
+  return visits.map(v => {
+    if (!v || !/^[a-zA-Z0-9-]{1,100}$/.test(v.id) || ids.has(v.id)) throw new Error('旅行记录编号重复或无效。');
+    ids.add(v.id);
+    if (!/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(v.date ?? '') || !Number.isFinite(Date.parse(v.date)) || new Date(v.date.slice(0,10)).toISOString().slice(0,10)!==v.date.slice(0,10)) throw new Error('请填写有效的旅行日期。');
+    if (!/^[A-Z]{3}$/.test(v.country ?? '') || !/^[\w-]{1,80}$/.test(v.region ?? '')) throw new Error('请选择国家和省级行政区。');
+    if (!Number.isFinite(v.lat) || !Number.isFinite(v.lon) || Math.abs(v.lat)>90 || Math.abs(v.lon)>180) throw new Error('请选择有效的地图位置。');
+    if (typeof v.comment !== 'string' || v.comment.length > 2000) throw new Error('短评请控制在 2000 字以内。');
+    const text = key => typeof v[key]==='string' ? v[key].slice(0,200) : '';
+    return {id:v.id,date:v.date,country:v.country,region:v.region,countryName:text('countryName'),regionName:text('regionName'),label:text('label'),lat:v.lat,lon:v.lon,comment:v.comment};
+  }).sort((a,b)=>b.date.localeCompare(a.date));
 }
 
 export function normalizeMap(map) {
