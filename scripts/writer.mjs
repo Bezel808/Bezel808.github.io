@@ -21,12 +21,12 @@ const equal=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.length===b.length
 async function atomic(file,data){await fs.mkdir(path.dirname(file),{recursive:true,mode:0o700});const temp=file+'.'+randomUUID()+'.tmp';await fs.writeFile(temp,data,{mode:0o600});await fs.rename(temp,file);}
 function fields(input){
  const pick=(key,max,fallback='')=>{const value=input[key]??fallback;if(typeof value!=='string'||value.length>max)throw fail('文章内容过长或格式不正确。');return value;};
- const doc={title:pick('title',300),date:pick('date',10),slug:pick('slug',100),category:pick('category',100,'Notes'),summary:pick('summary',2000),body:pick('body',1000000),pinned:input.pinned===true,updated:pick('updated',10),cover:pick('cover',1000),coverAlt:pick('coverAlt',300),coverPosition:Number(input.coverPosition??50)};
+ const doc={title:pick('title',300),date:pick('date',10),slug:pick('slug',100),category:pick('category',100,'Notes'),fragment:pick('fragment',30),summary:pick('summary',2000),body:pick('body',1000000),pinned:input.pinned===true,updated:pick('updated',10),cover:pick('cover',1000),coverAlt:pick('coverAlt',300),coverPosition:Number(input.coverPosition??50)};
  if(!slugPattern.test(doc.slug)||doc.slug==='about')throw fail('文章地址请使用英文小写、数字和短横线，且不能是 about。');
  if(doc.updated&&!/^\d{4}-\d{2}-\d{2}$/.test(doc.updated))throw fail('更新日期格式不正确。');
  parsePost(source({...doc,title:doc.title.trim()||'未命名文章'}),'draft.md');return doc;
 }
-export function source(doc){const {title,date,slug,category,summary,pinned,updated,body,cover,coverAlt,coverPosition}=doc;return '---\n'+stringify({title,date,slug,category,summary,pinned,...(cover?{cover,coverAlt,coverPosition}:{}),...(updated?{updated}:{}),draft:false})+'---\n\n'+body;}
+export function source(doc){const {title,date,slug,category,fragment,summary,pinned,updated,body,cover,coverAlt,coverPosition}=doc;return '---\n'+stringify({title,date,slug,category,summary,pinned,...(fragment?{fragment}:{}),...(cover?{cover,coverAlt,coverPosition}:{}),...(updated?{updated}:{}),draft:false})+'---\n\n'+body;}
 export function imageExtension(buffer){
  if(buffer.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))return 'png';
  if(buffer[0]===255&&buffer[1]===216&&buffer[2]===255)return 'jpg';
