@@ -43,3 +43,6 @@ dialog{color:#dededa;border:1px solid #ffffff26;font-family:Mono,'PingFang SC','
 .travel-empty{font-size:14px;color:#aaa;min-height:170px;margin:0;padding:45px 0}
 .travel-entry h3{font-family:TravelScript,serif;font-size:38px}.trip-prose{font-family:Georgia,serif;font-size:17px}
 @media(max-width:600px){.house-door{font-size:23px;padding:4px 6px}.travel-heading h2{font-size:66px}.travel-heading{padding:12px 0 20px}#travel-journal>.travel-close{right:18px;top:18px}.travel-navigation nav{gap:24px}}
+
+/* The keeper’s room is selectable for visual exploration; its destination is not open yet. */
+#unfinished-door[aria-disabled=true]{cursor:default}
