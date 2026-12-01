@@ -4,9 +4,9 @@ import {createRoughGlass} from './rough-glass.js';
 import {createKeeperShack,createSoftBeacon} from './harbour-details.js';
 import {createVillageGround,createVillage,shorePoint,shoreSampleCount,terrainHeight} from './harbour-village.js';
 import {createHarbourAtmosphere,reduceHarbourFog} from './harbour-atmosphere.js';
-import {createTravelEntrance} from './travel-journal.js?v=20261201-room-names';
-import {createUnfinishedEntrance} from './unfinished.js?v=20261201-room-names';
-import {createBlogEntrance} from './blog-entrance.js?v=20261201-room-names';
+import {createTravelEntrance} from './travel-journal.js?v=20261201-label-gap';
+import {createUnfinishedEntrance} from './unfinished.js?v=20261201-label-gap';
+import {createBlogEntrance} from './blog-entrance.js?v=20261201-label-gap';
 
 // A procedural diorama: no video, keyframe clips, external models or textures.
 // Sea displacement and the boat's buoyancy share the same four wave functions.
