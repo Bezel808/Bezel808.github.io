@@ -24,19 +24,21 @@ async function enterBoard(){
  if(ticket!==motionTicket||!isOpen()||inspector.open||document.hidden)return;
  stopBoardMotion=animatePapers([...board.querySelectorAll('.uf-piece')],{reduced:reduced.matches,delay:Math.max(0,180-(performance.now()-openedAt))});
 }
-const isOpen=()=>/^#unfinished(?:\/|$)/.test(location.hash);
+// Keep previously shared paper links working after the room was renamed.
+if(/^#unfinished(?:\/|$)/.test(location.hash))history.replaceState(history.state,'',location.pathname+location.search+location.hash.replace(/^#unfinished/,'#storeroom'));
+const isOpen=()=>/^#storeroom(?:\/|$)/.test(location.hash);
 const node=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;};
 function navigate(hash,kind,replace=false){
  if(location.hash===hash)return;
  history[replace?'replaceState':'pushState']({unfinished:kind},'',location.pathname+location.search+hash);
  dispatchEvent(new PopStateEvent('popstate'));
 }
-export function openUnfinished(){if(!isOpen())navigate('#unfinished','room');}
+export function openUnfinished(){if(!isOpen())navigate('#storeroom','room');}
 function closeRoom(){
  if(history.state?.unfinished==='room')history.back();else navigate('',null,true);
 }
 function putBack(){
- if(history.state?.unfinished==='item')history.back();else navigate('#unfinished','room',true);
+ if(history.state?.unfinished==='item')history.back();else navigate('#storeroom','room',true);
 }
 function resetTilt(){
  cancelAnimationFrame(tiltFrame);tiltFrame=0;
@@ -54,7 +56,7 @@ function renderBoard(){
   const piece=node('div','uf-piece');piece.style.setProperty('--turn',`${[-3,2,-4,-2,4][i]}deg`);
   const button=node('button','uf-object');button.type='button';button.dataset.fragment=item.id;button.setAttribute('aria-label','Inspect '+item.title);button.setAttribute('aria-haspopup','dialog');
   button.append(artImage(item,'uf-object-image'),node('span','uf-object-label',item.title));
-  button.addEventListener('click',()=>{focusSource=button;navigate('#unfinished/'+item.id,'item');});
+  button.addEventListener('click',()=>{focusSource=button;navigate('#storeroom/'+item.id,'item');});
   piece.append(button);slot.append(piece);board.append(slot);
  });
 }
@@ -84,7 +86,7 @@ function inspect(item){
  inspector.querySelector('#uf-inspect-title').textContent=item.title;
  const body=inspector.querySelector('.uf-reading');body.replaceChildren();body.hidden=false;
  const entries=item.entries||[];
- body.append(node('p','uf-reading-kicker','UNFINISHED / '+String(items.findIndex(o=>o.id===item.id)+1).padStart(2,'0')));
+ body.append(node('p','uf-reading-kicker','STOREROOM / '+String(items.findIndex(o=>o.id===item.id)+1).padStart(2,'0')));
  if(!entries.length){body.append(node('h2','',item.title),node('p','uf-empty','No writing yet.'));}
  for(const entry of entries){
   const section=node('section','uf-entry');
@@ -100,18 +102,19 @@ function inspect(item){
  inspector.querySelector('[data-put-back]').focus({preventScroll:true});
 }
 async function renderRoute(){
+ if(/^#unfinished(?:\/|$)/.test(location.hash))history.replaceState(history.state,'',location.pathname+location.search+location.hash.replace(/^#unfinished/,'#storeroom'));
  const ticket=++sequence,open=isOpen(),wasOpen=panel.classList.contains('is-open');
  panel.classList.toggle('is-open',open);panel.inert=!open;panel.setAttribute('aria-hidden',String(!open));
  opener.setAttribute('aria-expanded',String(open));document.body.classList.toggle('unfinished-open',open);
  ocean.inert=open||document.body.classList.contains('blog-open');
  document.dispatchEvent(new Event('house-entrances-reset'));document.dispatchEvent(new Event('unfinishedvisibilitychange'));
  if(!open){motionTicket++;stopBoardMotion();closeInspection();if(wasOpen){if(!document.body.classList.contains('blog-open'))document.title='LinusLab';ocean.focus({preventScroll:true});}return;}
- document.title='Unfinished · LinusLab';if(!wasOpen){openedAt=performance.now();panel.scrollTop=0;panel.querySelector('[data-uf-close]').focus({preventScroll:true});}
+ document.title='Storeroom · LinusLab';if(!wasOpen){openedAt=performance.now();panel.scrollTop=0;panel.querySelector('[data-uf-close]').focus({preventScroll:true});}
  await load();if(ticket!==sequence||!loaded)return;
  if(!wasOpen||!board.dataset.animated){enterBoard();board.dataset.animated='true';}
- const id=location.hash.slice('#unfinished/'.length),item=items.find(item=>item.id===id);
- if(location.hash==='#unfinished'){closeInspection();return;}
- if(item)inspect(item);else{closeInspection();navigate('#unfinished','room',true);}
+ const id=location.hash.slice('#storeroom/'.length),item=items.find(item=>item.id===id);
+ if(location.hash==='#storeroom'){closeInspection();return;}
+ if(item)inspect(item);else{closeInspection();navigate('#storeroom','room',true);}
 }
 opener.addEventListener('click',openUnfinished);
 panel.querySelector('[data-uf-close]').addEventListener('click',closeRoom);
@@ -119,7 +122,7 @@ inspector.querySelector('[data-put-back]').addEventListener('click',putBack);
 inspector.addEventListener('cancel',e=>{e.preventDefault();putBack();});
 inspector.querySelectorAll('[data-step]').forEach(button=>button.addEventListener('click',()=>{
  const index=items.findIndex(item=>item.id===activeId);const next=items[(index+Number(button.dataset.step)+items.length)%items.length];
- navigate('#unfinished/'+next.id,'item',true);
+ navigate('#storeroom/'+next.id,'item',true);
 }));
 const stage=inspector.querySelector('.uf-inspect-visual');
 stage.addEventListener('pointermove',e=>{
