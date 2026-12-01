@@ -87,14 +87,19 @@ function inspect(item){
  const body=inspector.querySelector('.uf-reading');body.replaceChildren();body.hidden=false;
  // The date marks when the milestone happened, not when its text was edited.
  const entries=[...(item.entries||[])].sort((a,b)=>a.date.localeCompare(b.date)||(a.slug||'').localeCompare(b.slug||''));
- body.setAttribute('aria-label',item.title+' milestones');body.tabIndex=0;
- if(!entries.length)body.append(node('p','uf-empty','No milestones yet.'));
+ body.setAttribute('aria-label',item.title+' milestones');
+ const header=node('header','uf-reading-header');
+ header.append(node('p','uf-reading-kicker','STOREROOM / '+String(items.indexOf(item)+1).padStart(2,'0')),node('h2','',item.title));
+ const records=node('div','uf-milestones');records.tabIndex=0;records.setAttribute('role','region');records.setAttribute('aria-label',item.title+' monthly milestones');
+ body.append(header,records);
+ if(!entries.length)records.append(node('p','uf-empty','No milestones yet.'));
  let currentDate='',section;
  for(const entry of entries){
-  if(entry.date!==currentDate){
-   currentDate=entry.date;section=node('section','uf-entry');
-   const heading=node('h3','uf-milestone-date');const date=node('time','',entry.date.replaceAll('-','.'));date.dateTime=entry.date;
-   heading.append(date);section.append(heading);body.append(section);
+  const month=entry.date.slice(0,7);
+  if(month!==currentDate){
+   currentDate=month;section=node('section','uf-entry');
+   const heading=node('h3','uf-milestone-date');const date=node('time','',month.replace('-','.'));date.dateTime=month;
+   heading.append(date);section.append(heading);records.append(section);
   }
   const prose=node('div','uf-prose');prose.innerHTML=entry.html||'';
   // A one-line entry can be published using just the title; longer notes use the body.
@@ -102,7 +107,7 @@ function inspect(item){
   if(entry.cover){const cover=node('img','uf-reading-cover');cover.src=entry.cover;cover.alt=entry.coverAlt||'';cover.style.objectPosition=`50% ${entry.coverPosition??50}%`;section.append(cover);}
   section.append(prose);
  }
- body.scrollTop=0;inspector.classList.add('has-writing');
+ records.scrollTop=0;inspector.classList.add('has-writing');
  const index=items.findIndex(i=>i.id===item.id);inspector.querySelector('.uf-position').textContent=`${String(index+1).padStart(2,'0')} / ${String(items.length).padStart(2,'0')}`;
  panel.classList.add('is-inspecting');if(!inspector.open)inspector.showModal();
  stopInspectMotion();stopInspectMotion=animatePapers([visual],{reduced:reduced.matches,inspection:true});
