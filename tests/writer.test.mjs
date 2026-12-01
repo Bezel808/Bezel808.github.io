@@ -12,7 +12,7 @@ const exec=promisify(execFile),project=path.resolve(import.meta.dirname,'..');
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jQ1sAAAAASUVORK5CYII=','base64');
 async function fixture(t,{git=false,pushFailure=false,verifyOK=true,workflowFailures=0}={}){
  const temp=await fs.mkdtemp(path.join(os.tmpdir(),'linus-writer-')),root=path.join(temp,'site'),remote=path.join(temp,'remote.git');
- await fs.mkdir(path.join(root,'content/posts'),{recursive:true});await fs.mkdir(path.join(root,'dist/assets/blog'),{recursive:true});await fs.writeFile(path.join(root,'content/posts/.gitkeep'),'');await fs.copyFile(path.join(project,'content/site.json'),path.join(root,'content/site.json'));await fs.copyFile(path.join(project,'dist/blog.css'),path.join(root,'dist/blog.css'));await fs.mkdir(path.join(root,'tools'),{recursive:true});await fs.cp(path.join(project,'tools/writer'),path.join(root,'tools/writer'),{recursive:true});await fs.writeFile(path.join(root,'.gitignore'),'.writer/\ndist/blog/\n');
+ await fs.mkdir(path.join(root,'content/posts'),{recursive:true});await fs.mkdir(path.join(root,'dist/assets/blog'),{recursive:true});await fs.writeFile(path.join(root,'content/posts/.gitkeep'),'');await fs.copyFile(path.join(project,'content/site.json'),path.join(root,'content/site.json'));await fs.copyFile(path.join(project,'dist/blog.css'),path.join(root,'dist/blog.css'));await fs.mkdir(path.join(root,'tools'),{recursive:true});await fs.cp(path.join(project,'tools/writer'),path.join(root,'tools/writer'),{recursive:true});await fs.writeFile(path.join(root,'.gitignore'),'.writer/\ndist/blog/\ndist/storeroom/\n');
  const command=async(args,cwd=root)=>(await exec('git',args,{cwd})).stdout.trim();
  if(git){await command(['init','--bare',remote],temp);await command(['init','-b','main']);await command(['config','user.name','Writer Test']);await command(['config','user.email','writer@example.test']);await command(['add','.']);await command(['commit','-m','Initial site']);await command(['remote','add','origin',remote]);await command(['push','-u','origin','main']);}
  await fs.cp(path.join(project,'.writer/ui'),path.join(root,'.writer/ui'),{recursive:true});
@@ -105,7 +105,12 @@ test('Writing UI saves the newest text even when a previous autosave is still in
  assert.equal(activeEditor,originalEditor);assert.equal(activeEditor.getMarkdown(),'切换前正在写的文字');
  await element('travel-editor-link').onclick();assert.equal(frameReloads,0);
  assert.equal(element('public-content-link').href,'https://bezel808.github.io/#atlas');
- await element('blog-editor-link').onclick();await element('new-fragment').onclick();assert.equal(element('category').value,'Storeroom');assert.equal(element('fragment').value,'envelope');assert.equal(element('date').type,'month');assert.match(element('date').value,/^\d{4}-\d{2}$/);assert.equal(element('optional-body').open,false);element('fragment').value='question';activeEditor.edit('留在问题纸片里的话');await element('save').onclick();assert.equal((await f.api('documents')).find(d=>d.category==='Storeroom').fragment,'question');assert.equal((await f.api('documents')).filter(d=>d.category==='Storeroom').length,1);
+ await element('storeroom-editor-link').onclick();assert.equal(element('documents').children.length,0);assert.equal(element('workspace').hidden,true);assert.equal(element('new').hidden,true);assert.equal(element('new-fragment').hidden,false);await element('new-fragment').onclick();assert.equal(element('category').value,'Storeroom');assert.equal(element('fragment').value,'envelope');assert.equal(element('date').type,'month');assert.match(element('date').value,/^\d{4}-\d{2}$/);assert.equal(element('optional-body').open,false);element('fragment').value='question';activeEditor.edit('留在问题纸片里的话');await element('save').onclick();assert.equal((await f.api('documents')).find(d=>d.category==='Storeroom').fragment,'question');assert.equal((await f.api('documents')).filter(d=>d.category==='Storeroom').length,1);
+ assert.equal(element('documents').children.length,1);assert.equal(element('category-field').hidden,true);
+ element('title').value='只属于纸件';activeEditor.edit('切换时自动保存的短记');
+ await element('blog-editor-link').onclick();assert.equal(element('documents').children.length,2);assert.equal(element('new-fragment').hidden,true);assert.equal(element('category-field').hidden,false);assert.equal(element('category').value,'Notes');
+ await element('storeroom-editor-link').onclick();assert.equal(element('documents').children.length,1);assert.equal(element('title').value,'只属于纸件');assert.equal(activeEditor.getMarkdown(),'切换时自动保存的短记');assert.equal(element('public-content-link').href,'https://bezel808.github.io/#storeroom');
+
 
 });
 
@@ -177,4 +182,30 @@ test('Monthly title-only milestones publish and update without losing month prec
  job=await f.waitJob(await f.api('publish',{id:doc.id,revision:doc.revision}));assert.equal(job.status,'published',job.message);
  await build(f.root);const feed=JSON.parse(await fs.readFile(path.join(f.root,'dist/blog/unfinished.json'),'utf8'));
  assert.equal(feed.length,1);assert.equal(feed[0].date,'2026-09');assert.equal(feed[0].title,'放下计划，留下草图。');assert.equal(feed[0].fragment,'sketch');assert.equal(feed[0].html.trim(),'');
+});
+
+test('Uploading a large photo keeps the original private and publishes only its smaller web copy',async t=>{
+ const {default:sharp}=await import('sharp');const {createHash}=await import('node:crypto');
+ const width=2600,height=800,pixels=Buffer.alloc(width*height*3);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){const i=(y*width+x)*3;pixels[i]=x%256;pixels[i+1]=y%256;pixels[i+2]=(x+y)%256;}
+ const original=await sharp(pixels,{raw:{width,height,channels:3}}).jpeg({quality:100,chromaSubsampling:'4:4:4'}).toBuffer();
+ const originalName='writer-'+createHash('sha256').update(original).digest('hex').slice(0,32)+'.jpg';
+ const f=await fixture(t,{git:true}),image=await f.api('image',original,{raw:true});
+ assert.equal(image.optimized,true);assert.ok(image.bytes<image.originalBytes*.9);assert.match(image.url,/\.webp$/);
+ assert.deepEqual(await fs.readFile(path.join(f.root,'.writer/images',originalName)),original);
+ let doc=await f.api('new',{});doc=await f.api('save',{...doc,title:'Optimized photo',body:`![photo](${image.url})`});
+ const job=await f.waitJob(await f.api('publish',{id:doc.id,revision:doc.revision}));assert.equal(job.status,'published',job.message);
+ const files=await f.command(['--git-dir',f.remote,'ls-tree','-r','--name-only','main']);
+ assert.ok(files.includes('dist/assets/blog/'+image.url.split('/').at(-1)));assert.ok(!files.includes(originalName));
+});
+
+
+test('Storeroom creation and publishing preserve month, paper assignment and separate share URL',async t=>{
+ const f=await fixture(t,{git:true});let doc=await f.api('new',{kind:'storeroom'});
+ assert.equal(doc.category,'Storeroom');assert.equal(doc.fragment,'envelope');assert.match(doc.date,/^\d{4}-\d{2}$/);
+ doc=await f.api('save',{...doc,title:'决定放下',date:'2026-09',fragment:'sketch',body:''});
+ const result=await f.waitJob(await f.api('publish',{id:doc.id,revision:doc.revision}));assert.equal(result.status,'published',result.message);assert.equal(result.url,'https://bezel808.github.io/storeroom/'+doc.slug+'/');assert.equal(f.verified[0].url,result.url);assert.match(result.message,/Blog 不会收录/);
+ const raw=await f.command(['--git-dir',f.remote,'show','main:content/posts/'+doc.slug+'.md']);assert.match(raw,/category: Storeroom/);assert.match(raw,/fragment: sketch/);assert.match(raw,/2026-09/);
+ const log=await f.command(['--git-dir',f.remote,'log','-1','--format=%s','main']);assert.match(log,/发布Storeroom 记录：决定放下/);
+ await build(f.root);assert.doesNotMatch(await fs.readFile(path.join(f.root,'dist/blog/index.html'),'utf8'),/决定放下/);const entries=JSON.parse(await fs.readFile(path.join(f.root,'dist/storeroom/entries.json'),'utf8'));assert.equal(entries[0].title,'决定放下');
 });
