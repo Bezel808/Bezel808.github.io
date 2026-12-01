@@ -46,7 +46,3 @@ dialog{color:#dededa;border:1px solid #ffffff26;font-family:Mono,'PingFang SC','
 
 /* The keeper’s room is selectable for visual exploration; its destination is not open yet. */
 #unfinished-door[aria-disabled=true]{cursor:default}
-
-/* A quiet invitation below the title, before the profile link. */
-#identity h1{margin-bottom:6px}
-.harbour-hint{margin:0 0 15px;color:rgba(231,231,229,.62);font-size:clamp(11px,.85vw,12px);font-weight:400;letter-spacing:.025em;line-height:1.6;text-shadow:0 1px 8px #20202040;pointer-events:none}
