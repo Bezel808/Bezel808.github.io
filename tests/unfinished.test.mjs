@@ -53,11 +53,23 @@ test('All five objects have distinct content pages; empty papers do not borrow a
 });
 test('A paper without published writing still opens its own readable subpage',async t=>{
  const f=setup(t);f.click('#unfinished-door');await until(()=>f.d.querySelector('.uf-object'));f.click('.uf-object');await until(()=>f.d.querySelector('.uf-empty'));
- assert.equal(f.d.querySelector('.uf-reading').hidden,false);assert.equal(f.d.querySelector('.uf-empty').textContent,'No writing yet.');
+ assert.equal(f.d.querySelector('.uf-reading').hidden,false);assert.equal(f.d.querySelector('.uf-empty').textContent,'No milestones yet.');
 });
 
 test('Old room and paper URLs continue to open after the Storeroom rename',async t=>{
  const f=setup(t);f.w.history.replaceState(null,'','#unfinished/object-question');f.w.dispatchEvent(new f.w.PopStateEvent('popstate'));
  await until(()=>f.d.getElementById('unfinished-inspector').open);
  assert.equal(f.w.location.hash,'#storeroom/object-question');assert.equal(f.d.title,'Storeroom · LinusLab');
+});
+
+test('Milestone stationery uses event dates, groups same-day notes, and supports title-only entries',async t=>{
+ const f=setup(t,{data:[
+  {slug:'later',fragment:'sketch',title:'Later title',date:'2026-10-11',html:'<p>Later note</p>'},
+  {slug:'earlier',fragment:'sketch',title:'Hidden article title',date:'2026-09-10',updated:'2026-12-01',html:'<p>Earlier note</p>'},
+  {slug:'same-day',fragment:'sketch',title:'Title-only milestone',date:'2026-09-10',html:''}
+ ]});
+ f.click('#unfinished-door');await until(()=>f.d.querySelectorAll('.uf-object').length===5);f.click('[data-fragment=object-sketch]');await until(()=>f.d.getElementById('unfinished-inspector').open);
+ assert.deepEqual([...f.d.querySelectorAll('.uf-milestone-date time')].map(e=>[e.textContent,e.dateTime]),[['2026.09.10','2026-09-10'],['2026.10.11','2026-10-11']]);
+ const sections=f.d.querySelectorAll('.uf-entry');assert.equal(sections.length,2);assert.match(sections[0].textContent,/Earlier note/);assert.match(sections[0].textContent,/Title-only milestone/);assert.match(sections[1].textContent,/Later note/);
+ assert.doesNotMatch(f.d.querySelector('.uf-reading').textContent,/Hidden article title|2026.12.01/);
 });
