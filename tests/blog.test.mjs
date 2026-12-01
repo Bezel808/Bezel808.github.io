@@ -31,3 +31,9 @@ test('Unfinished feed includes only published fragments and uses the safe Markdo
 });
 
 test('Paper assignment survives Markdown parsing and invalid assignments fail clearly',()=>{assert.equal(parsePost(source('fragment: question'),'a.md').fragment,'question');assert.throws(()=>parsePost(source('fragment: missing'),'a.md'),/fragment/);});
+
+ test('Storeroom accepts month precision without relaxing Blog date validation',()=>{
+  for(const category of ['Storeroom','Unfinished'])assert.equal(parsePost(source('category: '+category).replace('2026-11-29','2026-09'),'a.md').date,'2026-09');
+  for(const date of ['2026-00','2026-13','2026-2','2026-02-30'])assert.throws(()=>parsePost(source('category: Storeroom').replace('2026-11-29',date),'a.md'));
+  assert.throws(()=>parsePost(source().replace('2026-11-29','2026-09'),'a.md'));
+ });
