@@ -19,7 +19,7 @@ test('Unfinished opens once, lazy loads, inspects a paper and returns through Es
  const f=setup(t);assert.equal(f.calls(),0);f.click('#unfinished-door');await until(()=>f.d.querySelectorAll('.uf-object').length===5);
  assert.equal(f.calls(),1);assert.equal(f.d.getElementById('ocean-view').inert,true);assert.equal(f.d.getElementById('unfinished-panel').inert,false);
  f.click('.uf-object');await until(()=>f.d.getElementById('unfinished-inspector').open);
- assert.equal(f.d.querySelectorAll('.uf-paper-edge').length,3);
+ assert.equal(f.d.querySelectorAll('.uf-paper-edge').length,3);assert.equal(f.d.querySelector('.uf-reading h2').textContent,'About Me');assert.match(f.d.querySelector('.uf-inspect-visual img').src,/envelope.webp\?v=20261201-blank/);
  const cancel=new f.w.Event('cancel',{cancelable:true});f.d.getElementById('unfinished-inspector').dispatchEvent(cancel);
  await until(()=>!f.d.getElementById('unfinished-inspector').open);assert.equal(f.w.location.hash,'#storeroom');assert.equal(f.d.body.classList.contains('unfinished-open'),true);
  f.click('[data-uf-close]');await until(()=>!f.d.body.classList.contains('unfinished-open'));
