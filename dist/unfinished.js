@@ -85,15 +85,22 @@ function inspect(item){
  const front=artImage(item,'uf-paper-front');front.alt=item.title;tilt.append(front);visual.append(tilt);
  inspector.querySelector('#uf-inspect-title').textContent=item.title;
  const body=inspector.querySelector('.uf-reading');body.replaceChildren();body.hidden=false;
- const entries=item.entries||[];
- body.append(node('p','uf-reading-kicker','STOREROOM / '+String(items.findIndex(o=>o.id===item.id)+1).padStart(2,'0')));
- if(!entries.length){body.append(node('h2','',item.title),node('p','uf-empty','No writing yet.'));}
+ // The date marks when the milestone happened, not when its text was edited.
+ const entries=[...(item.entries||[])].sort((a,b)=>a.date.localeCompare(b.date)||(a.slug||'').localeCompare(b.slug||''));
+ body.setAttribute('aria-label',item.title+' milestones');body.tabIndex=0;
+ if(!entries.length)body.append(node('p','uf-empty','No milestones yet.'));
+ let currentDate='',section;
  for(const entry of entries){
-  const section=node('section','uf-entry');
-  const date=node('time','',entry.updated||entry.date);date.dateTime=entry.updated||entry.date;
-  const heading=node('h2','',entry.title);const prose=node('div','uf-prose');prose.innerHTML=entry.html;
+  if(entry.date!==currentDate){
+   currentDate=entry.date;section=node('section','uf-entry');
+   const heading=node('h3','uf-milestone-date');const date=node('time','',entry.date.replaceAll('-','.'));date.dateTime=entry.date;
+   heading.append(date);section.append(heading);body.append(section);
+  }
+  const prose=node('div','uf-prose');prose.innerHTML=entry.html||'';
+  // A one-line entry can be published using just the title; longer notes use the body.
+  if(!prose.textContent.trim()&&!prose.querySelector('img,video,audio,hr'))prose.append(node('p','',entry.title));
   if(entry.cover){const cover=node('img','uf-reading-cover');cover.src=entry.cover;cover.alt=entry.coverAlt||'';cover.style.objectPosition=`50% ${entry.coverPosition??50}%`;section.append(cover);}
-  section.append(date,heading,prose);body.append(section);
+  section.append(prose);
  }
  body.scrollTop=0;inspector.classList.add('has-writing');
  const index=items.findIndex(i=>i.id===item.id);inspector.querySelector('.uf-position').textContent=`${String(index+1).padStart(2,'0')} / ${String(items.length).padStart(2,'0')}`;
