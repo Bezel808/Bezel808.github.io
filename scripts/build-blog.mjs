@@ -28,7 +28,8 @@ export function parsePost(source, filename) {
   const slug=String(meta.slug??path.basename(filename,'.md'));
   if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))throw new Error(`${filename}：slug 请使用小写英文、数字和短横线。`);
   if(meta.draft!==undefined&&typeof meta.draft!=='boolean')throw new Error(`${filename}：draft 请使用 true 或 false，不要加引号。`);
-  const category=String(meta.category??'Notes'), body=match[2];
+  const rawCategory=String(meta.category??'Notes');
+  const category=rawCategory.trim().toLowerCase()==='unfinished'?'Storeroom':rawCategory, body=match[2];
   const fragment=String(meta.fragment??'');
   if(fragment&&!['envelope','sketch','photograph','question','letter'].includes(fragment))throw new Error(`${filename}：fragment 请选择五件纸件之一。`);
  const cover=String(meta.cover??''),coverAlt=String(meta.coverAlt??''),coverPosition=Number(meta.coverPosition??50);
@@ -73,7 +74,7 @@ export async function build(root=path.resolve(path.dirname(fileURLToPath(import.
  await fs.writeFile(path.join(output,'index.html'),page(posts,null,site));
  await fs.mkdir(path.join(output,'about'));await fs.writeFile(path.join(output,'about/index.html'),page(posts,{slug:'about',title:'About',toc:[]},site));
  for(const p of posts){await fs.mkdir(path.join(output,p.slug));await fs.writeFile(path.join(output,p.slug,'index.html'),page(posts,p,site));}
- const fragments=posts.filter(p=>p.category.trim().toLowerCase()==='unfinished').sort((a,b)=>(b.updated||b.date).localeCompare(a.updated||a.date)).map(({slug,title,date,updated,html,summary,cover,coverAlt,coverPosition,fragment})=>({slug,title,date,updated,html,summary,cover,coverAlt,coverPosition,fragment}));
+ const fragments=posts.filter(p=>['storeroom','unfinished'].includes(p.category.trim().toLowerCase())).sort((a,b)=>(b.updated||b.date).localeCompare(a.updated||a.date)).map(({slug,title,date,updated,html,summary,cover,coverAlt,coverPosition,fragment})=>({slug,title,date,updated,html,summary,cover,coverAlt,coverPosition,fragment}));
  await fs.writeFile(path.join(output,'unfinished.json'),JSON.stringify(fragments));
  console.log(`已生成博客：${posts.length} 篇公开文章。草稿不会生成网页。`);return posts;
 }
