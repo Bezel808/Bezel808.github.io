@@ -6,7 +6,7 @@ export function photoPath(value) {
 export function normalizeTravel(data) {
   if (!data || !Array.isArray(data.entries)) throw new Error('Travel entries must be an array');
   return {
-    title: typeof data.title === 'string' ? data.title : 'Travelog',
+    title: typeof data.title === 'string' && !/^travelog(?:ue)?$/i.test(data.title) ? data.title : 'Atlas',
     visits: normalizeVisits(data.visits ?? []),
     map: normalizeMap(data.map),
     entries: data.entries.map((entry) => {
