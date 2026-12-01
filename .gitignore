@@ -5,6 +5,10 @@ node_modules/
 !.env.example
 *.log
 dist/blog/
+dist/storeroom/
 
 # 私人写作草稿、图片和本机会话，绝不能上传
 .writer/
+
+# 自动生成的网页配图；原图仍保留在 assets/blog。
+dist/assets/blog/optimized/
