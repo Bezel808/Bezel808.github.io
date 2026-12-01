@@ -62,14 +62,15 @@ test('Old room and paper URLs continue to open after the Storeroom rename',async
  assert.equal(f.w.location.hash,'#storeroom/object-question');assert.equal(f.d.title,'Storeroom · LinusLab');
 });
 
-test('Milestone stationery uses event dates, groups same-day notes, and supports title-only entries',async t=>{
+test('Milestone stationery uses event dates, groups monthly notes, and supports title-only entries',async t=>{
  const f=setup(t,{data:[
-  {slug:'later',fragment:'sketch',title:'Later title',date:'2026-10-11',html:'<p>Later note</p>'},
+  {slug:'later',fragment:'sketch',title:'Later title',date:'2026-10',html:'<p>Later note</p>'},
   {slug:'earlier',fragment:'sketch',title:'Hidden article title',date:'2026-09-10',updated:'2026-12-01',html:'<p>Earlier note</p>'},
-  {slug:'same-day',fragment:'sketch',title:'Title-only milestone',date:'2026-09-10',html:''}
+  {slug:'same-day',fragment:'sketch',title:'Title-only milestone',date:'2026-09-28',html:''}
  ]});
  f.click('#unfinished-door');await until(()=>f.d.querySelectorAll('.uf-object').length===5);f.click('[data-fragment=object-sketch]');await until(()=>f.d.getElementById('unfinished-inspector').open);
- assert.deepEqual([...f.d.querySelectorAll('.uf-milestone-date time')].map(e=>[e.textContent,e.dateTime]),[['2026.09.10','2026-09-10'],['2026.10.11','2026-10-11']]);
+ assert.deepEqual([...f.d.querySelectorAll('.uf-milestone-date time')].map(e=>[e.textContent,e.dateTime]),[['2026.09','2026-09'],['2026.10','2026-10']]);
+ assert.equal(f.d.querySelector('.uf-reading-kicker').textContent,'STOREROOM / 02');assert.equal(f.d.querySelector('.uf-reading-header h2').textContent,'Abandoned');assert.equal(f.d.querySelector('.uf-milestones').tabIndex,0);
  const sections=f.d.querySelectorAll('.uf-entry');assert.equal(sections.length,2);assert.match(sections[0].textContent,/Earlier note/);assert.match(sections[0].textContent,/Title-only milestone/);assert.match(sections[1].textContent,/Later note/);
  assert.doesNotMatch(f.d.querySelector('.uf-reading').textContent,/Hidden article title|2026.12.01/);
 });
