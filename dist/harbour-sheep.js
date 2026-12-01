@@ -24,37 +24,80 @@ export function isSheepGround(x,z){
 }
 function clearSegment(a,b){const n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/.18);for(let i=1;i<=n;i++)if(!isSheepGround(THREE.MathUtils.lerp(a.x,b.x,i/n),THREE.MathUtils.lerp(a.z,b.z,i/n)))return false;return true;}
 const randomGenerator=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-// Broad, continuous facets carry the fleece silhouette: no stacked wool balls.
-const wool=new THREE.MeshStandardMaterial({color:'#cecec8',roughness:1,flatShading:true});
-const dark=new THREE.MeshStandardMaterial({color:'#292a28',roughness:1,flatShading:true});
-const earMaterial=new THREE.MeshStandardMaterial({color:'#363733',roughness:1,flatShading:true});
-const fleeceGeometry=new THREE.IcosahedronGeometry(1,1);
-fleeceGeometry.scale(.81,.45,.43);fleeceGeometry.translate(-.03,.73,0);
-// One solid, four-sided pyramid per leg, with its broad end buried in the fleece.
-// There is no separate shin, knee or hoof; the entire silhouette swings as a unit.
-const legGeometry=new THREE.BufferGeometry();
-legGeometry.setAttribute('position',new THREE.Float32BufferAttribute([
- -.105,.13,-.095, .105,.13,-.095, .105,.13,.095, -.105,.13,.095, 0,-.40,0
-],3));
-legGeometry.setIndex([0,2,1,0,3,2,0,1,4,1,2,4,2,3,4,3,0,4]);legGeometry.computeVertexNormals();
+// A clipped, continuous wool volume: broad planes, a quiet back line and a
+// flattened belly, instead of an ellipsoid or separate wool particles.
+const wool=new THREE.MeshStandardMaterial({color:'#efefec',roughness:1,flatShading:true});
+const dark=new THREE.MeshStandardMaterial({color:'#1c1d1b',roughness:1,flatShading:true});
+function geometryFromFaces(vertices,faces){
+ const centre=new THREE.Vector3();for(let i=0;i<vertices.length;i+=3)centre.add(new THREE.Vector3(...vertices.slice(i,i+3)));centre.multiplyScalar(3/vertices.length);
+ const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3(),normal=new THREE.Vector3(),outward=new THREE.Vector3();
+ const indices=[];
+ for(const face of faces){
+  a.fromArray(vertices,face[0]*3);b.fromArray(vertices,face[1]*3);c.fromArray(vertices,face[2]*3);
+  normal.crossVectors(b.clone().sub(a),c.clone().sub(a));outward.copy(a).add(b).add(c).multiplyScalar(1/3).sub(centre);
+  indices.push(...(normal.dot(outward)<0?[face[0],face[2],face[1]]:face));
+ }
+ const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geometry.setIndex(indices);geometry.computeVertexNormals();return geometry;
+}
+function fleeceGeometry(young){
+ const rings=young?[
+  [-.76,.38,.82,.17],[-.60,.23,.94,.30],[-.23,.20,.97,.38],
+  [.25,.20,.95,.37],[.57,.27,.87,.29],[.70,.40,.72,.16]
+ ]:[
+  [-.78,.49,.99,.20],[-.64,.34,1.12,.34],[-.25,.31,1.17,.44],
+  [.25,.31,1.16,.43],[.57,.39,1.08,.35],[.71,.54,.94,.21]
+ ];
+ const vertices=[],faces=[];
+ rings.forEach(([x,lo,hi,w],i)=>{
+  const h=hi-lo,mid=(hi+lo)/2,tilt=[0,.055,-.09,.08,-.055,0][i];
+  const section=[[hi,-.43*w],[hi,.43*w],[hi-h*.23,w],[lo+h*.25,w*.94],
+   [lo,w*.40],[lo,-w*.40],[lo+h*.25,-w*.94],[hi-h*.23,-w]];
+  section.forEach(([y,z],j)=>{
+   const dy=y-mid;
+   vertices.push(x+(i>0&&i<5?Math.sin(i*2.1+j*1.7)*.10:0),
+    mid+dy*Math.cos(tilt)-z*Math.sin(tilt)+(i>0&&i<5?Math.sin(i*2.4+j*2.1)*.018:0),
+    dy*Math.sin(tilt)+z*Math.cos(tilt));
+  });
+ });
+ for(let i=0;i<rings.length-1;i++)for(let j=0;j<8;j++){
+  const a=i*8+j,b=i*8+(j+1)%8,c=a+8,d=b+8;
+  faces.push(...((i+j)%2?[[a,b,d],[a,d,c]]:[[a,b,c],[b,d,c]]));
+ }
+ // Small off-centre cap tips soften the clipped ends without concentric rings.
+ for(const [ring,start] of [[rings[0],0],[rings[5],40]]){
+  const centre=vertices.length/3;vertices.push(ring[0]+(start? .025:-.035),(ring[1]+ring[2])/2+.02,.025);
+  for(let j=0;j<8;j++)faces.push([start+j,start+(j+1)%8,centre]);
+ }
+ return geometryFromFaces(vertices,faces);
+}
+// Wide brow, thin folded side planes and a tapering nose. The forehead sits
+// close to the adult's back line; the young animal has its own lower head pose.
+function faceGeometry(young){
+ const vertices=[],outline=[[0,.08,.17],[.17,.12,.14],[.44,-.16,.065],[.32,-.28,.022],[.03,-.15,.135],[.17,-.03,.17]];
+ for(const side of [-1,1])for(const [x,y,w] of outline)vertices.push(x*(young?.94:1),y*(young?.95:1),side*w*(young?.95:1));
+ const faces=[];
+ for(const base of [0,6])for(let j=0;j<5;j++)faces.push([base+j,base+(j+1)%5,base+5]);
+ for(let j=0;j<5;j++){const k=(j+1)%5;faces.push([j,k,j+6],[k,k+6,j+6]);}
+ return geometryFromFaces(vertices,faces);
+}
+function legGeometry(length,back){
+ // A single solid pyramid, including its hidden broad top. No joints or hooves.
+ const toe=back?-.025:.025;
+ return geometryFromFaces([-.13,.20,-.085,.13,.20,-.085,.13,.20,.085,-.13,.20,.085,toe,-length,0],
+  [[0,2,1],[0,3,2],[0,1,4],[1,2,4],[2,3,4],[3,0,4]]);
+}
+function earGeometry(side){
+ return geometryFromFaces([0,0,0,.055,-.012,side*.055,-.10,-.035,side*.125,-.13,.01,side*.045,-.025,-.035,side*.045],
+  [[0,1,2],[0,2,3],[0,4,1],[1,4,2],[2,4,3],[3,4,0]]);
+}
 function facetedMesh(parent,geometry,material,position=[0,0,0],scale=[1,1,1]){
  const mesh=new THREE.Mesh(geometry,material);mesh.position.set(...position);mesh.scale.set(...scale);parent.add(mesh);return mesh;
 }
-// Three angular cross-sections make a long, downturned face with a blunt muzzle.
-function faceGeometry(){
- const vertices=[],indices=[];
- for(const [x,cy,h,w] of [[0,-.035,.15,.15],[.23,-.14,.18,.135],[.37,-.235,.095,.095]])
-  vertices.push(x,cy+h,-w,x,cy+h,w,x,cy-h,w,x,cy-h,-w);
- indices.push(0,2,1,0,3,2,8,9,10,8,10,11);
- for(let r=0;r<2;r++)for(let j=0;j<4;j++){const a=r*4+j,b=r*4+(j+1)%4;indices.push(a,b,a+4,b,b+4,a+4);}
- const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geometry.setIndex(indices);geometry.computeVertexNormals();return geometry;
-}
-const headGeometry=faceGeometry();
-function earGeometry(side){
- const vertices=[0,0,0,.08,-.01,side*.08,-.08,-.05,side*.21,-.12,.035,side*.09,-.02,-.045,side*.10];
- const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
- geometry.setIndex(side<0?[0,1,2,0,2,3,0,4,1,1,4,2,2,4,3,3,4,0]:[0,2,1,0,3,2,0,1,4,1,2,4,2,3,4,3,0,4]);geometry.computeVertexNormals();return geometry;
-}
+const shapes=[false,true].map(young=>({
+ fleece:fleeceGeometry(young),head:faceGeometry(young),legLength:young?.24:.30,bodyDrop:young?0:.04,
+ headHeight:young?.62:1.04,headAngle:young?-.22:0,
+ legs:[legGeometry(young?.24:.30,true),legGeometry(young?.24:.30,false)]
+}));
 function shadowMaterial(){
  const size=32,data=new Uint8Array(size*size*4);
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
@@ -66,23 +109,24 @@ function shadowMaterial(){
 }
 const shadowMat=shadowMaterial();
 function model(index){
+ const young=index>0,shape=shapes[young?1:0];
  const root=new THREE.Group();root.name='grazing-sheep-'+(index+1);
- const body=new THREE.Group();root.add(body);body.add(new THREE.Mesh(fleeceGeometry,wool));
- const neck=new THREE.Group();neck.position.set(.59,.88,0);body.add(neck);
- const jaw=facetedMesh(neck,headGeometry,dark);
+ const body=new THREE.Group();root.add(body);body.add(new THREE.Mesh(shape.fleece,wool));
+ const neck=new THREE.Group();neck.position.set(.57,shape.headHeight,0);body.add(neck);
+ const jaw=facetedMesh(neck,shape.head,dark);
  const ears=[];for(const side of [-1,1]){
-  const ear=new THREE.Group();ear.position.set(.035,.035,side*.13);neck.add(ear);
-  facetedMesh(ear,earGeometry(side),earMaterial);ears.push(ear);
+  const ear=new THREE.Group();ear.position.set(.015,.075,side*(young?.125:.145));neck.add(ear);
+  facetedMesh(ear,earGeometry(side),dark);if(young)ear.scale.setScalar(.85);ears.push(ear);
  }
- const tail=new THREE.Group();tail.position.set(-.76,.70,0);body.add(tail);
- const tailMesh=facetedMesh(tail,new THREE.ConeGeometry(.09,.21,4),wool,[-.025,-.06,0]);tailMesh.rotation.z=-.6;
+ const tail=new THREE.Group();tail.position.set(-.75,young?.58:.73,0);body.add(tail);
+ const tailMesh=facetedMesh(tail,new THREE.ConeGeometry(.07,.15,4),wool,[-.025,-.045,0]);tailMesh.rotation.z=-.6;
  const legs=[];
- for(const x of [-.43,.43])for(const z of [-.21,.21]){
-  const hip=new THREE.Group();hip.position.set(x,.40,z);root.add(hip);hip.add(new THREE.Mesh(legGeometry,dark));
-  legs.push({hip,x,z,phase:Math.PI*2*(x>0?(z>0?.5:0):(z>0?.25:.75))});
+ for(const x of [-.48,.47])for(const z of [-.23,.23]){
+  const hip=new THREE.Group();hip.position.set(x,shape.legLength,z);root.add(hip);hip.add(new THREE.Mesh(shape.legs[x<0?0:1],dark));
+  legs.push({hip,x,z,toe:x<0?-.025:.025,phase:Math.PI*2*(x>0?(z>0?.5:0):(z>0?.25:.75))});
  }
  const shadow=new THREE.Mesh(new THREE.PlaneGeometry(2.1,1.25),shadowMat);shadow.rotation.x=-Math.PI/2;shadow.position.y=.018;root.add(shadow);
- return {root,body,neck,jaw,ears,tail,legs,shadow};
+ return {root,body,neck,jaw,ears,tail,legs,shadow,shape};
 }
 function grassTufts(){
  const vertices=[],random=randomGenerator(801);const material=new THREE.MeshStandardMaterial({color:'#55594f',roughness:1,side:THREE.DoubleSide});
@@ -136,7 +180,7 @@ export function createHarbourSheep({seed=8083}={}){
   nextEar:between(2,7),earEvents:[-100,-100],nextTail:between(6,17),tailStart:-100,
   nextChew:0,chewUntil:0,nextNibble:between(3,6),followAfter:0,repathAt:0,nextHop:between(55,95),hopAge:0,hopHeight:0,hopCount:0}));
  const adult=animals[0];
- for(const sheep of animals){group.add(sheep.root);sheep.root.scale.setScalar(sheep.scale);if(sheep.lamb){sheep.neck.scale.setScalar(1.1);sheep.tail.scale.setScalar(.9);}}
+ for(const sheep of animals){group.add(sheep.root);sheep.root.scale.setScalar(sheep.scale);if(sheep.lamb)sheep.tail.scale.setScalar(.9);}
  const gap=(a,b)=>.75*(a.scale+b.scale)+.15;
  function spaced(x,z,self){return animals.every(other=>other===self||Math.hypot(other.x-x,other.z-z)>gap(self,other));}
  function enterGraze(sheep){sheep.state='graze';sheep.route=[];sheep.lookPurpose=null;sheep.remaining=sheep.lamb?between(11,22):between(18,32);sheep.nextNibble=elapsed+between(4,9);}
@@ -181,14 +225,24 @@ export function createHarbourSheep({seed=8083}={}){
   const hopU=THREE.MathUtils.clamp((sheep.hopAge-.22)/.62,0,1),air=sheep.state==='hop'?Math.sin(hopU*Math.PI):0;
   sheep.hopHeight=.12*air;
   root.position.set(sheep.x,groundY+sheep.hopHeight,sheep.z);root.rotation.y=sheep.yaw;
-  body.position.y=Math.sin(sheep.step*2)*.009*moving+Math.sin(t*1.8)*.004;
+  body.position.y=Math.sin(sheep.step*2)*.009*moving+Math.sin(t*1.8)*.004-sheep.shape.bodyDrop;
   if(sheep.state==='hop'){body.position.y-=.035*Math.sin(Math.min(1,sheep.hopAge/.22)*Math.PI);if(sheep.hopAge>.84)body.position.y-=.025*Math.sin(Math.min(1,(sheep.hopAge-.84)/.21)*Math.PI);}
   body.rotation.z=-.025*bend+(sheep.state==='hop'?.055*Math.sin(hopU*Math.PI*2):0);
   const chewing=elapsed<sheep.chewUntil?1:0;
-  const muzzleReach=(.77+(sheep.lamb?1.1:1)*.16)*sheep.scale;
+  neck.position.x=.57+.20*bend;
+  neck.rotation.z=THREE.MathUtils.lerp(sheep.shape.headAngle,-.68,bend)+Math.sin(t*3.6)*.015*bend*chewing;
+  // Find the lowest part of the actual wedge in grazing pose. This keeps the
+  // nose just above uneven grass even though adult and lamb shapes differ.
+  const headPositions=sheep.shape.head.attributes.position,angle=neck.rotation.z+body.rotation.z;
+  let lowest=Infinity,reach=0;
+  for(let i=0;i<headPositions.count;i++){
+   const x=headPositions.getX(i),y=headPositions.getY(i),height=Math.sin(angle)*x+Math.cos(angle)*y;
+   if(height<lowest){lowest=height;reach=Math.cos(angle)*x-Math.sin(angle)*y;}
+  }
+  const muzzleReach=(neck.position.x+reach)*sheep.scale;
   const grazingSlope=(terrainHeight(sheep.x+Math.cos(sheep.yaw)*muzzleReach,sheep.z-Math.sin(sheep.yaw)*muzzleReach)-groundY)/sheep.scale;
-  neck.position.y=.88-(sheep.lamb?.295:.345)*bend+grazingSlope*bend;neck.position.x=.59+.18*bend;
-  neck.rotation.z=-.52*bend+Math.sin(t*3.6)*.02*bend*chewing;
+  const grazeHeight=(.05+grazingSlope-body.position.y-Math.sin(body.rotation.z)*neck.position.x-lowest)/Math.cos(body.rotation.z);
+  neck.position.y=THREE.MathUtils.lerp(sheep.shape.headHeight,grazeHeight,bend);
   const desiredYaw=sheep.state==='look'?sheep.lookYaw:0;sheep.headYaw+=(desiredYaw-sheep.headYaw)*(1-Math.exp(-dt*2));neck.rotation.y=sheep.headYaw*(1-bend);
   jaw.position.y=Math.sin(t*7.2)*.005*bend*chewing;
   ears.forEach((ear,i)=>{const age=elapsed-sheep.earEvents[i],u=age/.48;const flick=u>=0&&u<1?Math.sin(u*Math.PI)**2*Math.sin(u*Math.PI*3)*.45:0;ear.rotation.x=(i?1:-1)*(.12+flick);ear.rotation.y+=(desiredYaw*.45-ear.rotation.y)*(1-Math.exp(-dt*7));});
@@ -196,14 +250,16 @@ export function createHarbourSheep({seed=8083}={}){
   for(const leg of legs){
    // Planted feet move backwards at body speed; four distinct footfalls.
    const cycle=((sheep.step+leg.phase)%(Math.PI*2))/(Math.PI*2),swing=Math.max(0,(cycle-.6)/.4);
-   const dx=(cycle<.6?.144-.288*cycle/.6:-.144+.288*swing*swing*(3-2*swing))*moving;
-   const lift=Math.sin(swing*Math.PI)*.07*moving+air*.055;
-   const c=Math.cos(sheep.yaw),s=Math.sin(sheep.yaw),lx=(leg.x+dx)*sheep.scale,lz=leg.z*sheep.scale;
+   const length=sheep.shape.legLength,stride=.36*length;
+   const dx=(cycle<.6?stride-2*stride*cycle/.6:-stride+2*stride*swing*swing*(3-2*swing))*moving;
+   const angle=Math.asin(dx/length);
+   const lift=Math.sin(swing*Math.PI)*(sheep.lamb?.045:.06)*moving+air*.045;
+   const c=Math.cos(sheep.yaw),s=Math.sin(sheep.yaw),lx=(leg.x+dx+leg.toe*Math.cos(angle))*sheep.scale,lz=leg.z*sheep.scale;
    const ground=(terrainHeight(sheep.x+c*lx+s*lz,sheep.z-s*lx+c*lz)-groundY)/sheep.scale;
    // The rigid pyramid pivots in one piece. Its hidden upper end moves inside
    // the fleece so the tip can stay planted without bending or telescoping.
-   leg.hip.rotation.z=Math.asin(dx/.40);
-   leg.hip.position.y=ground+.008+lift+Math.sqrt(.40**2-dx**2);
+   leg.hip.rotation.z=angle;
+   leg.hip.position.y=ground+.008+lift+Math.sqrt(length**2-dx**2)-leg.toe*Math.sin(angle);
   }
   const c=Math.cos(sheep.yaw),s=Math.sin(sheep.yaw),forward=(terrainHeight(sheep.x+c*.3,sheep.z-s*.3)-groundY)/.3,side=(terrainHeight(sheep.x+s*.3,sheep.z+c*.3)-groundY)/.3;
   sheep.shadow.rotation.set(-Math.PI/2+Math.atan(side),-Math.atan(forward),0);
@@ -244,7 +300,7 @@ export function createHarbourSheep({seed=8083}={}){
      sheep.speed+=(desiredSpeed-sheep.speed)*(1-Math.exp(-dt*4));
      if(sheep.speed>.001){
       const distance=sheep.speed*dt,x=sheep.x+Math.cos(sheep.yaw)*distance,z=sheep.z-Math.sin(sheep.yaw)*distance;
-      if(isSheepGround(x,z)&&spaced(x,z,sheep)){sheep.x=x;sheep.z=z;sheep.step+=distance/(.48*sheep.scale)*Math.PI*2;}
+      if(isSheepGround(x,z)&&spaced(x,z,sheep)){sheep.x=x;sheep.z=z;sheep.step+=distance/(1.2*sheep.shape.legLength*sheep.scale)*Math.PI*2;}
       else{sheep.speed=0;sheep.followAfter=elapsed+1.5;look(sheep);sheep.remaining=1.5;}
      }
     }
