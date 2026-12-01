@@ -3,7 +3,7 @@ import {createUnderwater} from './underwater.js';
 import {createRoughGlass} from './rough-glass.js';
 import {createKeeperShack,createSoftBeacon} from './harbour-details.js';
 import {createVillageGround,createVillage,shorePoint,shoreSampleCount,terrainHeight} from './harbour-village.js';
-import {createHarbourSheep} from './harbour-sheep.js?v=20261201-sheep-family';
+import {createHarbourSheep} from './harbour-sheep.js?v=20261201-sheep-turnaround';
 import {createHarbourAtmosphere,reduceHarbourFog} from './harbour-atmosphere.js';
 import {createTravelEntrance} from './travel-journal.js?v=20261201-label-gap';
 import {createUnfinishedEntrance} from './unfinished.js?v=20261201-monthly-notes';
