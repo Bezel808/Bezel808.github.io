@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.js';
 
 // Every harbour room shares the same highlight, label motion, and click handling.
-export function createHouseEntrance({canvas,camera,house,opener,isOpen,onOpen,labelGap=6}) {
+export function createHouseEntrance({canvas,camera,house,opener,isOpen,onOpen,labelGap=6,labelOffsetX=0}) {
   const hitKey=opener.id==='blog-door'?'blogHit':opener.id==='travel-door'?'travelHit':'unfinishedHit';
   const updateCursor=()=>{canvas.style.cursor=['blogHit','travelHit','unfinishedHit'].some(key=>canvas.dataset[key]==='true')?'pointer':'default';};
   house.updateWorldMatrix(true,true);
@@ -82,7 +82,8 @@ export function createHouseEntrance({canvas,camera,house,opener,isOpen,onOpen,la
     const top=(1-Math.max(...projected.map(p=>p.y)))*r.height/2;
     const bottom=(1-Math.min(...projected.map(p=>p.y)))*r.height/2;
     const width=opener.offsetWidth,height=opener.offsetHeight;
-    opener.style.left=`${Math.max(8,Math.min(r.width-width-10,right+labelGap))}px`;
+    const labelLeft=Math.min(r.width-width-10,right+labelGap);
+    opener.style.left=`${Math.max(8,Math.min(r.width-width-10,labelLeft+labelOffsetX))}px`;
     opener.style.top=`${Math.max(8,Math.min(r.height-height-10,(top+bottom)/2-height/2))}px`;
   }};
 }
