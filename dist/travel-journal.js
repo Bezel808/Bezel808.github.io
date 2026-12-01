@@ -1,10 +1,10 @@
 import {createHouseEntrance} from './house-entrance.js?v=20261201-fragments';
-import {normalizeTravel} from './travel-data.js?v=20261130-atlas';
+import {normalizeTravel} from './travel-data.js?v=20261201-room-names';
 
 const dialog = document.querySelector('#travel-journal');
 const opener = document.querySelector('#travel-door');
 const content = document.querySelector('#travel-content');
-let data, loading, atlas, activeCountry='', activeRegion='';
+let data, loading, atlas, activeCountry='', activeRegion='',previousTitle='LinusLab';
 const node=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;};
 function renderNotes(list){
  list.replaceChildren();
@@ -42,14 +42,14 @@ async function load() {
       data = normalizeTravel(await response.json()); await render();
     } catch {
       data=null;
-      content.replaceChildren(node('p', 'travel-message', 'Unable to load Travelog.'));
+      content.replaceChildren(node('p', 'travel-message', 'Unable to load Atlas.'));
       const retry = node('button', 'travel-retry', 'Retry'); retry.addEventListener('click', load); content.append(retry);
     } finally { loading = null; }
   })();
   return loading;
 }
 export function openTravelJournal() {
-  if (!dialog.open) {opener.focus({preventScroll:true});dialog.showModal();}
+  if (!dialog.open) {previousTitle=document.title;document.title='Atlas · LinusLab';opener.focus({preventScroll:true});dialog.showModal();}
   opener.setAttribute('aria-expanded', 'true');
   document.body.classList.add('journal-open');
   document.dispatchEvent(new Event('house-entrances-reset')); load();
@@ -57,6 +57,7 @@ export function openTravelJournal() {
 opener.addEventListener('click', openTravelJournal);
 dialog.querySelector('.travel-close').addEventListener('click', () => dialog.close());
 dialog.addEventListener('close', () => {
+  if(document.title==='Atlas · LinusLab')document.title=previousTitle;
   opener.setAttribute('aria-expanded', 'false'); document.body.classList.remove('journal-open');
   document.querySelector('#ocean-view').focus({preventScroll:true});
   document.dispatchEvent(new Event('house-entrances-reset'));
@@ -73,4 +74,4 @@ export function createTravelEntrance({canvas,camera,house}) {
   return createHouseEntrance({canvas,camera,house,opener,isOpen:()=>dialog.open,onOpen:openTravelJournal});
 }
 
-if(location.hash==='#travelog')openTravelJournal();
+if(['#atlas','#travelog'].includes(location.hash))openTravelJournal();
