@@ -1,5 +1,5 @@
 import {animatePapers} from './paper-motion.js?v=20261201-paper-v2';
-import {createHouseEntrance} from './house-entrance.js?v=20261201-fragments';
+import {createHouseEntrance} from './house-entrance.js?v=20261201-label-gap';
 
 const panel=document.querySelector('#unfinished-panel');
 const opener=document.querySelector('#unfinished-door');
@@ -135,5 +135,5 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){stopBoardM
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&isOpen()&&!inspector.open){e.preventDefault();closeRoom();}});
 addEventListener('popstate',renderRoute);addEventListener('hashchange',renderRoute);renderRoute();
 export function createUnfinishedEntrance({canvas,camera,house}){
- return createHouseEntrance({canvas,camera,house,opener,isOpen,onOpen:openUnfinished,labelGap:6});
+ return createHouseEntrance({canvas,camera,house,opener,isOpen,onOpen:openUnfinished,labelOffsetX:-16});
 }
