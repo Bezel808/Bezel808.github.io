@@ -157,3 +157,5 @@ npm run preview
 - 公开片段数据：构建时从已发布且分类为 `Storeroom` 的文章生成 `dist/blog/unfinished.json`，不要手动修改生成文件。
 
 旧的 `#travelog`、`#unfinished` 及纸件链接仍可访问。旧文章的 `Unfinished` 分类兼容显示为 `Storeroom`，无需批量重写文章。
+
+Storeroom 的五件纸件：**Unsent**（未寄出的话）、**Abandoned**（开始后决定放下的作品或计划）、**Traces**（记忆痕迹）、**Unknowns**（未解的问题）、**Elsewhere**（没有选择的方向）。名称调整不改变纸件标识，已有正文仍在原来的位置。
