@@ -10,11 +10,11 @@ const inspector=document.querySelector('#unfinished-inspector');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const assets='/assets/unfinished/';
 export const objects=[
- {id:'object-envelope',title:'An unsent letter',art:'envelope'},
- {id:'object-sketch',title:'Halfway there',art:'sketch'},
- {id:'object-photograph',title:'A nearly kept memory',art:'photograph'},
- {id:'object-question',title:'Still no answer',art:'question'},
- {id:'object-letter',title:'A different path',art:'letter'},
+ {id:'object-envelope',title:'Unsent',art:'envelope'},
+ {id:'object-sketch',title:'Abandoned',art:'sketch'},
+ {id:'object-photograph',title:'Traces',art:'photograph'},
+ {id:'object-question',title:'Unknowns',art:'question'},
+ {id:'object-letter',title:'Elsewhere',art:'letter'},
 ];
 let items=[],loaded=false,loadPromise,sequence=0,activeId='',focusSource=null,tiltFrame=0;
 let stopBoardMotion=()=>{},stopInspectMotion=()=>{},openedAt=0,motionTicket=0;
