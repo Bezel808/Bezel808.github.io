@@ -10,7 +10,7 @@ const inspector=document.querySelector('#unfinished-inspector');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const assets='/assets/unfinished/';
 export const objects=[
- {id:'object-envelope',title:'Unsent',art:'envelope'},
+ {id:'object-envelope',title:'About Me',art:'envelope'},
  {id:'object-sketch',title:'Abandoned',art:'sketch'},
  {id:'object-photograph',title:'Traces',art:'photograph'},
  {id:'object-question',title:'Unknowns',art:'question'},
@@ -48,7 +48,7 @@ function closeInspection(){
  stopInspectMotion();resetTilt();if(inspector.open)inspector.close();activeId='';panel.classList.remove('is-inspecting');
  focusSource?.focus({preventScroll:true});focusSource=null;
 }
-function artImage(item,cls=''){const image=node('img',cls);image.src=assets+item.art+'.webp?v=20261201-hq';image.alt='';image.draggable=false;image.decoding='async';return image;}
+function artImage(item,cls=''){const image=node('img',cls);image.src=assets+item.art+'.webp?v='+(['envelope','photograph'].includes(item.art)?'20261201-blank':'20261201-hq');image.alt='';image.draggable=false;image.decoding='async';return image;}
 function renderBoard(){
  board.replaceChildren();
  items.forEach((item,i)=>{
@@ -65,7 +65,7 @@ async function load(){
  message.hidden=false;message.textContent='Loading…';
  loadPromise=(async()=>{
   try{
-   const response=await fetch('/blog/unfinished.json',{cache:'no-cache'});if(!response.ok)throw Error('Unavailable');
+   const response=await fetch('/storeroom/entries.json',{cache:'no-cache'});if(!response.ok)throw Error('Unavailable');
    const posts=await response.json();if(!Array.isArray(posts))throw Error('Invalid fragments');
    // Published Markdown is rendered by the same safe compiler as Blog. Private drafts never enter this feed.
    items=objects.map(item=>({...item,entries:posts.filter(p=>(p.fragment||'envelope')===item.art)}));
