@@ -21,7 +21,7 @@ test('Unfinished opens once, lazy loads, inspects a paper and returns through Es
  f.click('.uf-object');await until(()=>f.d.getElementById('unfinished-inspector').open);
  assert.equal(f.d.querySelectorAll('.uf-paper-edge').length,3);
  const cancel=new f.w.Event('cancel',{cancelable:true});f.d.getElementById('unfinished-inspector').dispatchEvent(cancel);
- await until(()=>!f.d.getElementById('unfinished-inspector').open);assert.equal(f.w.location.hash,'#unfinished');assert.equal(f.d.body.classList.contains('unfinished-open'),true);
+ await until(()=>!f.d.getElementById('unfinished-inspector').open);assert.equal(f.w.location.hash,'#storeroom');assert.equal(f.d.body.classList.contains('unfinished-open'),true);
  f.click('[data-uf-close]');await until(()=>!f.d.body.classList.contains('unfinished-open'));
  assert.equal(f.d.getElementById('unfinished-panel').inert,true);assert.equal(f.d.getElementById('ocean-view').inert,false);
  f.click('#unfinished-door');await until(()=>f.d.body.classList.contains('unfinished-open'));assert.equal(f.calls(),1);
@@ -45,13 +45,19 @@ test('All five objects have distinct content pages; empty papers do not borrow a
  f.click('.uf-object');await until(()=>f.d.getElementById('unfinished-inspector').open);
  for(let i=0;i<5;i++){
   await until(()=>f.d.querySelector('.uf-reading').textContent.includes('Body '+i));
-  assert.equal(f.w.location.hash,'#unfinished/object-'+data[i].fragment);
+  assert.equal(f.w.location.hash,'#storeroom/object-'+data[i].fragment);
   assert.equal(f.d.querySelectorAll('.uf-entry').length,1);
   f.click('[data-step="1"]');
  }
- await until(()=>f.w.location.hash==='#unfinished/object-envelope');
+ await until(()=>f.w.location.hash==='#storeroom/object-envelope');
 });
 test('A paper without published writing still opens its own readable subpage',async t=>{
  const f=setup(t);f.click('#unfinished-door');await until(()=>f.d.querySelector('.uf-object'));f.click('.uf-object');await until(()=>f.d.querySelector('.uf-empty'));
  assert.equal(f.d.querySelector('.uf-reading').hidden,false);assert.equal(f.d.querySelector('.uf-empty').textContent,'No writing yet.');
+});
+
+test('Old room and paper URLs continue to open after the Storeroom rename',async t=>{
+ const f=setup(t);f.w.history.replaceState(null,'','#unfinished/object-question');f.w.dispatchEvent(new f.w.PopStateEvent('popstate'));
+ await until(()=>f.d.getElementById('unfinished-inspector').open);
+ assert.equal(f.w.location.hash,'#storeroom/object-question');assert.equal(f.d.title,'Storeroom · LinusLab');
 });
