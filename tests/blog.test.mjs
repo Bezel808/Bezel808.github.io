@@ -18,15 +18,15 @@ test('Covers, image captions and sizes, tables and task lists survive rich-edito
  const caption=parsePost(source('','![x](/assets/blog/a.jpg "<script>bad</script>")'),'caption.md');assert.doesNotMatch(caption.html,/<script>/);
 });
 
-test('Unfinished feed includes only published fragments and uses the safe Markdown renderer',async()=>{
+test('Storeroom is separate from Blog lists, counts, categories, neighbours and search; old links still open the paper',async()=>{
  const root=await fs.mkdtemp(path.join(os.tmpdir(),'linus-fragments-'));
  try{
   await fs.mkdir(path.join(root,'content/posts'),{recursive:true});
   await fs.writeFile(path.join(root,'content/posts/note.md'),source('category: Unfinished\nfragment: sketch','## 卡在哪里\n\n<script>bad()</script>'));
   await fs.writeFile(path.join(root,'content/posts/private.md'),source('category: Unfinished\ndraft: true','Private secret').replace('test-post','private-post'));
   await fs.writeFile(path.join(root,'content/posts/blog.md'),source().replace('test-post','regular-post'));
-  await build(root);const feed=JSON.parse(await fs.readFile(path.join(root,'dist/blog/unfinished.json'),'utf8'));
-  assert.equal(feed.length,1);assert.equal(feed[0].slug,'test-post');assert.equal(feed[0].fragment,'sketch');assert.match(await fs.readFile(path.join(root,'dist/blog/index.html'),'utf8'),/Storeroom/);assert.match(feed[0].html,/卡在哪里/);assert.doesNotMatch(feed[0].html,/<script>/);assert.doesNotMatch(JSON.stringify(feed),/Private secret|regular-post/);
+  await build(root);const feed=JSON.parse(await fs.readFile(path.join(root,'dist/storeroom/entries.json'),'utf8'));
+  assert.equal(feed.length,1);assert.equal(feed[0].slug,'test-post');assert.equal(feed[0].fragment,'sketch');const index=await fs.readFile(path.join(root,'dist/blog/index.html'),'utf8');assert.doesNotMatch(index,/Storeroom|test-post|卡在哪里/);assert.match(index,/<strong>1<\/strong><span>Posts/);assert.match(index,/<strong>1<\/strong><span>Categories/);const article=await fs.readFile(path.join(root,'dist/blog/regular-post/index.html'),'utf8');assert.doesNotMatch(article,/test-post|Storeroom/);for(const base of ['blog','storeroom']){const entry=await fs.readFile(path.join(root,'dist',base,'test-post/index.html'),'utf8');assert.match(entry,/\/#storeroom\/object-sketch/);assert.match(entry,/name="linuslab-post"/);assert.doesNotMatch(entry,/blog-layout|blog-nav/);}assert.equal(await fs.readFile(path.join(root,'dist/blog/unfinished.json'),'utf8'),JSON.stringify(feed));assert.match(feed[0].html,/卡在哪里/);assert.doesNotMatch(feed[0].html,/<script>/);assert.doesNotMatch(JSON.stringify(feed),/Private secret|regular-post/);await fs.unlink(path.join(root,'content/posts/note.md'));await build(root);await assert.rejects(fs.stat(path.join(root,'dist/storeroom/test-post')));await assert.rejects(fs.stat(path.join(root,'dist/blog/test-post')));
  }finally{await fs.rm(root,{recursive:true,force:true});}
 });
 
