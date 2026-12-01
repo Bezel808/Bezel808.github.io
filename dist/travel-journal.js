@@ -1,4 +1,4 @@
-import {createHouseEntrance} from './house-entrance.js?v=20261201-fragments';
+import {createHouseEntrance} from './house-entrance.js?v=20261201-label-gap';
 import {normalizeTravel} from './travel-data.js?v=20261201-room-names';
 
 const dialog = document.querySelector('#travel-journal');
@@ -71,7 +71,7 @@ dialog.addEventListener('close', () => {
 }
 
 export function createTravelEntrance({canvas,camera,house}) {
-  return createHouseEntrance({canvas,camera,house,opener,isOpen:()=>dialog.open,onOpen:openTravelJournal});
+  return createHouseEntrance({canvas,camera,house,opener,isOpen:()=>dialog.open,onOpen:openTravelJournal,labelOffsetX:-16});
 }
 
 if(['#atlas','#travelog'].includes(location.hash))openTravelJournal();
