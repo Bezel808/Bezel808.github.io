@@ -18,13 +18,13 @@
 <header id="identity"><h1 aria-label="LinusLab"><span class="type-ink" aria-hidden="true"><span>L</span><span>i</span><span>n</span><span>u</span><span>s</span><span>L</span><span>a</span><span>b</span></span></h1><a class="github-link" href="https://github.com/Bezel808" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.86c-2.78.6-3.37-1.18-3.37-1.18-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.64-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.99 1.03-2.69-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.03A9.6 9.6 0 0 1 12 6.82c.85 0 1.71.11 2.51.34 1.91-1.3 2.75-1.03 2.75-1.03.55 1.38.2 2.4.1 2.65.64.7 1.03 1.6 1.03 2.69 0 3.84-2.34 4.68-4.58 4.93.36.31.68.92.68 1.85v2.76c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/></svg><span>GitHub</span></a></header>
 <div class="scene-controls"><button id="motion-toggle" aria-label="Pause the sea" aria-pressed="false" title="Pause the sea"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="motion-icon" d="M8 5v14M16 5v14"/></svg></button></div>
 <p id="scene-status" role="status">Finding the shore…</p>
-<button id="travel-door" class="house-door" aria-label="Open Travelog" aria-haspopup="dialog" aria-controls="travel-journal" aria-expanded="false">Travelog</button>
-<button id="unfinished-door" class="house-door" aria-label="Open Unfinished" aria-controls="unfinished-panel" aria-expanded="false">Unfinished</button>
+<button id="travel-door" class="house-door" aria-label="Open Atlas" aria-haspopup="dialog" aria-controls="travel-journal" aria-expanded="false">Atlas</button>
+<button id="unfinished-door" class="house-door" aria-label="Open Storeroom" aria-controls="unfinished-panel" aria-expanded="false">Storeroom</button>
 <button id="blog-door" class="house-door" data-open-blog aria-controls="blog-panel" aria-expanded="false" aria-label="Open Blog">Blog</button>
 </main>
 <section id="blog-panel" aria-label="Blog" aria-hidden="true" tabindex="-1" inert></section>
-<section id="unfinished-panel" aria-label="Unfinished" aria-hidden="true" tabindex="-1" inert>
-  <header class="uf-header"><h2>Unfinished</h2><button type="button" data-uf-close>Back to harbour</button></header>
+<section id="unfinished-panel" aria-label="Storeroom" aria-hidden="true" tabindex="-1" inert>
+  <header class="uf-header"><h2>Storeroom</h2><button type="button" data-uf-close>Back to harbour</button></header>
   <p class="uf-message" role="status" hidden></p>
   <div class="uf-board" aria-label="Fragments"></div>
 </section>
@@ -34,12 +34,12 @@
   <footer class="uf-inspect-footer"><button type="button" data-step="-1" aria-label="Previous fragment">Previous</button><span class="uf-position"></span><button type="button" data-step="1" aria-label="Next fragment">Next</button></footer>
 </dialog>
 <dialog id="travel-journal" aria-labelledby="travel-title">
-  <button class="travel-close" aria-label="Close Travelog">×</button>
-  <header class="travel-heading"><h2 id="travel-title">Travelog</h2></header>
+  <button class="travel-close" aria-label="Close Atlas">×</button>
+  <header class="travel-heading"><h2 id="travel-title">Atlas</h2></header>
   <section id="travel-content" aria-live="polite"></section>
 </dialog>
 <script src="travel-atlas.js?v=20261130-atlas"></script>
-<script type="module" src="blog.js?v=20261201-fragments"></script>
-<script type="module" src="unfinished.js?v=20261201-paper-v2"></script>
-<script type="module" src="scene.js?v=20261201-paper-v2"></script>
+<script type="module" src="blog.js?v=20261201-room-names"></script>
+<script type="module" src="unfinished.js?v=20261201-room-names"></script>
+<script type="module" src="scene.js?v=20261201-room-names"></script>
 </body></html>
