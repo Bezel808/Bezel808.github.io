@@ -26,7 +26,7 @@ test('Unfinished feed includes only published fragments and uses the safe Markdo
   await fs.writeFile(path.join(root,'content/posts/private.md'),source('category: Unfinished\ndraft: true','Private secret').replace('test-post','private-post'));
   await fs.writeFile(path.join(root,'content/posts/blog.md'),source().replace('test-post','regular-post'));
   await build(root);const feed=JSON.parse(await fs.readFile(path.join(root,'dist/blog/unfinished.json'),'utf8'));
-  assert.equal(feed.length,1);assert.equal(feed[0].slug,'test-post');assert.equal(feed[0].fragment,'sketch');assert.match(feed[0].html,/卡在哪里/);assert.doesNotMatch(feed[0].html,/<script>/);assert.doesNotMatch(JSON.stringify(feed),/Private secret|regular-post/);
+  assert.equal(feed.length,1);assert.equal(feed[0].slug,'test-post');assert.equal(feed[0].fragment,'sketch');assert.match(await fs.readFile(path.join(root,'dist/blog/index.html'),'utf8'),/Storeroom/);assert.match(feed[0].html,/卡在哪里/);assert.doesNotMatch(feed[0].html,/<script>/);assert.doesNotMatch(JSON.stringify(feed),/Private secret|regular-post/);
  }finally{await fs.rm(root,{recursive:true,force:true});}
 });
 
