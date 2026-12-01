@@ -104,7 +104,7 @@ export async function createWriter({root=project,port=4318,run=async(command,arg
    if(hash(previous)!==snapshot.baseHash&&hash(previous)!==hash(raw))throw fail('线上旅行记录已有其他修改，请重新打开最新记录后再发布。',409);
    await fs.writeFile(target,raw);await git(['add','--',relative],worktree);
    if(await git(['diff','--cached','--name-only'],worktree))await git(['-c','user.name=Linus Bao','-c','user.email=180863250+Bezel808@users.noreply.github.com','commit','-m','更新旅行地图：点亮到访地区并展示日期和短评','-m','文件：'+relative],worktree);
-   job.sha=await git(['rev-parse','HEAD'],worktree);job.sourceHash=hash(raw);await phase('uploading','正在上传旅行记录…');await git(['push','origin','HEAD:main'],worktree);job.submitted=true;job.url='https://bezel808.github.io/#travelog';
+   job.sha=await git(['rev-parse','HEAD'],worktree);job.sourceHash=hash(raw);await phase('uploading','正在上传旅行记录…');await git(['push','origin','HEAD:main'],worktree);job.submitted=true;job.url='https://bezel808.github.io/#atlas';
    await serial(async()=>{const latest=await readTravel();await atomic(path.join(local,'travel.json'),JSON.stringify({...latest,baseHash:hash(raw),hasChanges:true,publicationStatus:'pending',revision:latest.revision+1}))});
    await phase('deploying','旅行记录已上传，正在等待网站更新…');let complete=await waitForDeployment(job,phase);
    if(complete){await phase('verifying','正在确认公开地图中的旅行记录…');complete=await verifyPublished({url:'https://bezel808.github.io/content/travel.json',sourceHash:hash(raw),sha:job.sha,kind:'travel'})}
