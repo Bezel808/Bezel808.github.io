@@ -104,8 +104,8 @@ test('Writing UI saves the newest text even when a previous autosave is still in
  await element('blog-editor-link').onclick();assert.equal(element('blog-panel').hidden,false);
  assert.equal(activeEditor,originalEditor);assert.equal(activeEditor.getMarkdown(),'切换前正在写的文字');
  await element('travel-editor-link').onclick();assert.equal(frameReloads,0);
- assert.equal(element('public-content-link').href,'https://bezel808.github.io/#travelog');
- await element('blog-editor-link').onclick();await element('new-fragment').onclick();assert.equal(element('category').value,'Unfinished');assert.equal(element('fragment').value,'envelope');element('fragment').value='question';activeEditor.edit('留在问题纸片里的话');await element('save').onclick();assert.equal((await f.api('documents')).find(d=>d.category==='Unfinished').fragment,'question');assert.equal((await f.api('documents')).filter(d=>d.category==='Unfinished').length,1);
+ assert.equal(element('public-content-link').href,'https://bezel808.github.io/#atlas');
+ await element('blog-editor-link').onclick();await element('new-fragment').onclick();assert.equal(element('category').value,'Storeroom');assert.equal(element('fragment').value,'envelope');element('fragment').value='question';activeEditor.edit('留在问题纸片里的话');await element('save').onclick();assert.equal((await f.api('documents')).find(d=>d.category==='Storeroom').fragment,'question');assert.equal((await f.api('documents')).filter(d=>d.category==='Storeroom').length,1);
 
 });
 
