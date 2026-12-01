@@ -5,7 +5,7 @@ import {createKeeperShack,createSoftBeacon} from './harbour-details.js';
 import {createVillageGround,createVillage,shorePoint,shoreSampleCount,terrainHeight} from './harbour-village.js';
 import {createHarbourAtmosphere,reduceHarbourFog} from './harbour-atmosphere.js';
 import {createTravelEntrance} from './travel-journal.js?v=20261201-label-gap';
-import {createUnfinishedEntrance} from './unfinished.js?v=20261201-item-names';
+import {createUnfinishedEntrance} from './unfinished.js?v=20261201-milestones';
 import {createBlogEntrance} from './blog-entrance.js?v=20261201-label-gap';
 
 // A procedural diorama: no video, keyframe clips, external models or textures.
