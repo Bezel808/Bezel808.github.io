@@ -1,5 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {Vector3} from '../dist/vendor/three.module.js';
 import {createHarbourSheep,isSheepGround} from '../dist/harbour-sheep.js';
 import {terrainHeight} from '../dist/harbour-village.js';
 
@@ -49,4 +50,26 @@ test('Every leg is one pointed pyramid; gait preserves the rigid shape and plant
  }
  for(let i=0;i<600;i++)flock.update(.05);
  for(const sheep of flock.animals)for(const leg of sheep.legs){assert.ok(Number.isFinite(leg.hip.rotation.z));assert.ok(Math.abs(leg.hip.rotation.z)<.4);assert.deepEqual(leg.hip.children[0].scale.toArray(),[1,1,1]);}
+});
+
+
+test('The adult and lower-headed lambs keep their faces and rigid foot tips above uneven ground',()=>{
+ const point=new Vector3();
+ for(const seed of [8083,17,2026]){
+  const flock=createHarbourSheep({seed});
+  for(let frame=0;frame<12000;frame++){
+   flock.update(.05);if(frame%5)continue;flock.group.updateMatrixWorld(true);
+   for(const sheep of flock.animals){
+    const positions=sheep.jaw.geometry.attributes.position;
+    for(let i=0;i<positions.count;i++){
+     point.fromBufferAttribute(positions,i).applyMatrix4(sheep.jaw.matrixWorld);
+     assert.ok(point.y>terrainHeight(point.x,point.z),`Face stays above grass during ${sheep.state}`);
+    }
+    for(const leg of sheep.legs){
+     const mesh=leg.hip.children[0];point.fromBufferAttribute(mesh.geometry.attributes.position,4).applyMatrix4(mesh.matrixWorld);
+     assert.ok(point.y>terrainHeight(point.x,point.z),'Pyramid tip follows the ground without sinking');
+    }
+   }
+  }
+ }
 });
