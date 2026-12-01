@@ -24,7 +24,9 @@ export function parsePost(source, filename) {
   const meta=parse(match[1]);
   if(!meta||typeof meta.title!=='string'||!meta.title.trim())throw new Error(`${filename}：请填写 title。`);
   const date=String(meta.date??'');
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)throw new Error(`${filename}：date 请使用有效的 YYYY-MM-DD 日期。`);
+  const isMilestone=['storeroom','unfinished'].includes(String(meta.category??'').trim().toLowerCase());
+  const validMonth=isMilestone&&/^\d{4}-(0[1-9]|1[0-2])$/.test(date);
+  if(!validMonth&&(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date))throw new Error(`${filename}：date 请使用有效的 YYYY-MM-DD 日期；Storeroom 也可使用 YYYY-MM 月份。`);
   const slug=String(meta.slug??path.basename(filename,'.md'));
   if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))throw new Error(`${filename}：slug 请使用小写英文、数字和短横线。`);
   if(meta.draft!==undefined&&typeof meta.draft!=='boolean')throw new Error(`${filename}：draft 请使用 true 或 false，不要加引号。`);
