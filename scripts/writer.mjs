@@ -6,8 +6,9 @@ import {randomBytes,randomUUID,createHash,timingSafeEqual} from 'node:crypto';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {parse,stringify} from 'yaml';
-import {parsePost,page,build} from './build-blog.mjs';
+import {parsePost,page,isStoreroom,contentPath} from './build-blog.mjs';
 import {buildWriter,writerVersion} from './build-writer.mjs';
+import {optimizeImage} from './optimize-images.mjs';
 import {normalizeTravel,normalizeVisits} from '../dist/travel-data.js';
 
 const execute=promisify(execFile);
@@ -140,19 +141,19 @@ export async function createWriter({root=project,port=4318,run=async(command,arg
     if(doc.postFile){if(!current||current.postFile!==doc.postFile||current.baseHash!==doc.baseHash)throw fail('线上文章已经有其他修改。请从最新文章重新编辑，避免覆盖。',409);}
     else if(current)throw fail('这个文章地址已经使用，请在文章设置里换一个。',409);
    }
-   await fs.writeFile(path.join(worktree,relative),markdown);await build(worktree);
+   parsePost(markdown,postFile);await fs.writeFile(path.join(worktree,relative),markdown);
    // Only the selected post and images actually referenced by it enter commits.
-   for(const file of [...uploadFiles,relative]){await git(['add','--',file],worktree);const changed=await git(['diff','--cached','--name-only'],worktree);if(changed)await git(['-c','user.name=Linus Bao','-c','user.email=180863250+Bezel808@users.noreply.github.com','commit','-m',file===relative?`${doc.postFile?'更新':'发布'}博客文章：${doc.title}`:`添加「${doc.title}」的配图`,'-m','文件：'+file],worktree);}
+   for(const file of [...uploadFiles,relative]){await git(['add','--',file],worktree);const changed=await git(['diff','--cached','--name-only'],worktree);if(changed)await git(['-c','user.name=Linus Bao','-c','user.email=180863250+Bezel808@users.noreply.github.com','commit','-m',file===relative?`${doc.postFile?'更新':'发布'}${isStoreroom(doc)?'Storeroom 记录':'博客文章'}：${doc.title}`:`添加「${doc.title}」的配图`,'-m','文件：'+file],worktree);}
    job.sha=await git(['rev-parse','HEAD'],worktree);job.sourceHash=hash(markdown);
    await phase('uploading','正在上传这篇文章和配图…');await git(['push','origin','HEAD:main'],worktree);
-   job.submitted=true;job.url='https://bezel808.github.io/blog/'+doc.slug+'/';job.actionsUrl='https://github.com/Bezel808/Bezel808.github.io/actions';
+   job.submitted=true;job.url='https://bezel808.github.io'+contentPath(doc);job.actionsUrl='https://github.com/Bezel808/Bezel808.github.io/actions';
    // Persist successful submission before waiting for Pages; a network interruption is not a lost draft.
    await serial(async()=>{const latest=await readDoc(doc.id);await atomic(draftFile(doc.id),JSON.stringify({...latest,...(latest.revision===doc.revision?{body,cover}:{}),postFile,baseHash:hash(markdown),publicationStatus:'pending',hasChanges:true,revision:latest.revision+1,submittedAt:new Date().toISOString()}));});
    await phase('deploying','文章已上传，正在等待网站更新…');
    let complete=await waitForDeployment(job,phase);
    if(complete){await phase('verifying','网站构建完成，正在确认公开文章…');complete=await verifyPublished({url:job.url,sourceHash:hash(markdown),sha:job.sha});}
    await serial(async()=>{const latest=await readDoc(doc.id);await atomic(draftFile(doc.id),JSON.stringify({...latest,publicationStatus:complete?'published':'pending',...(complete?{published:true,publishedAt:new Date().toISOString()}:{}),hasChanges:!complete||hash(source(latest))!==hash(markdown),revision:latest.revision+1}));});
-   terminal=[complete?'published':'submitted',complete?'已发布，大家可以访问这篇文章了。':'文章已上传，公开页面还未确认更新。请稍后查看文章或发布记录。'];
+   terminal=[complete?'published':'submitted',complete?(isStoreroom(doc)?'已发布到 Storeroom，Blog 不会收录这条记录。':'已发布，大家可以访问这篇文章了。'):'内容已上传，公开页面还未确认更新。请稍后查看发布记录。'];
    // Bring the user's checkout forward only when it has no unrelated edits or local commits.
    try{await git(['fetch','origin','main']);if(!(await git(['status','--porcelain'])))await git(['merge','--ff-only','origin/main']);}catch{/* Publishing already succeeded; never reset the user's local work. */}
   }catch(error){if(job.submitted)await serial(async()=>{const latest=await readDoc(doc.id);await atomic(draftFile(doc.id),JSON.stringify({...latest,publicationStatus:'failed',hasChanges:true,revision:latest.revision+1}));});terminal=['error',error.message];}
@@ -187,10 +188,16 @@ export async function createWriter({root=project,port=4318,run=async(command,arg
    if(req.method==='GET'&&['/travel-atlas.js','/travel-map.css','/travel-data.js'].includes(route))return await serve(res,path.join(root,'dist'),route.slice(1));
    if(route==='/api/documents'&&req.method==='GET')return json(res,await documents());
    if(route==='/api/jobs'&&req.method==='GET'){const id=url.searchParams.get('id');if(!slugPattern.test(id||''))throw fail('无效的发布记录。');const job=jobs.get(id)||JSON.parse(await fs.readFile(path.join(local,'jobs',id+'.json'),'utf8'));return json(res,job);}
-   if(route==='/api/new'&&req.method==='POST'){const date=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Shanghai'});const id=randomUUID();const doc={id,...fields({title:'',date,slug:'post-'+date+'-'+id.slice(0,6),body:''}),revision:0,published:false,savedAt:new Date().toISOString()};await atomic(draftFile(id),JSON.stringify(doc));return json(res,doc,201);}
+   if(route==='/api/new'&&req.method==='POST'){const input=JSON.parse((await body(req)).toString());if(input.kind&&!['blog','storeroom'].includes(input.kind))throw fail('请选择 Blog 或 Storeroom。');const fragment=input.kind==='storeroom';const date=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Shanghai'});const id=randomUUID();const doc={id,...fields({title:'',date:fragment?date.slice(0,7):date,slug:(fragment?'note-':'post-')+date+'-'+id.slice(0,6),body:'',...(fragment?{category:'Storeroom',fragment:'envelope'}:{})}),revision:0,published:false,savedAt:new Date().toISOString()};await atomic(draftFile(id),JSON.stringify(doc));return json(res,doc,201);}
    if(route==='/api/save'&&req.method==='POST')return json(res,await saveDoc(JSON.parse((await body(req)).toString())));
    if(route==='/api/preview'&&req.method==='POST'){const doc=fields(JSON.parse((await body(req)).toString()));const post=parsePost(source({...doc,title:doc.title.trim()||'未命名文章'}),'preview.md');const site=JSON.parse(await fs.readFile(path.join(root,'content/site.json'),'utf8'));let html=page([post],post,site).replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'');html=html.replace('</head>','<style>html{scrollbar-gutter:stable}a{pointer-events:none}.post-neighbours,.blog-return{display:none!important}#blog-layout{grid-template-columns:1fr}.blog-sidebar{display:none}.blog-main{padding:48px 40px}.blog-masthead{display:none}.blog-footer{margin-top:50px}</style></head>');return json(res,{html});}
-   if(route==='/api/image'&&req.method==='POST'){const buffer=await body(req,15*1024*1024),ext=imageExtension(buffer),name='writer-'+hash(buffer).slice(0,32)+'.'+ext;await atomic(path.join(imageDir,name),buffer);return json(res,{url:'/draft-assets/'+name});}
+   if(route==='/api/image'&&req.method==='POST'){
+    const original=await body(req,15*1024*1024),originalExt=imageExtension(original),originalName='writer-'+hash(original).slice(0,32)+'.'+originalExt;
+    await atomic(path.join(imageDir,originalName),original);
+    const buffer=await optimizeImage(original),name='writer-'+hash(buffer).slice(0,32)+'.'+imageExtension(buffer);
+    if(buffer!==original)await atomic(path.join(imageDir,name),buffer);
+    return json(res,{url:'/draft-assets/'+name,optimized:buffer!==original,originalBytes:original.length,bytes:buffer.length});
+   }
    if(route==='/api/publish'&&req.method==='POST'){if(activeJob)throw fail('已有一篇文章正在发布，请稍等。',409);const input=JSON.parse((await body(req,1000)).toString());const doc=await readDoc(input.id);if(doc.revision!==input.revision)throw fail('草稿已经更新，请保存后重试。',409);if(!doc.title.trim())throw fail('先给文章取一个标题。');const job={id:randomUUID(),docId:doc.id,status:'queued',message:'准备发布…',createdAt:new Date().toISOString()};if(activeJob)throw fail('已有一篇文章正在发布，请稍等。',409);activeJob=job.id;await persistJob(job);json(res,job,202);void publishJob(job,doc);return;}
    if(req.method==='GET'&&route.startsWith('/assets/blog/')&&assetPattern.test(route.slice(13))&&!await exists(path.join(root,'dist',route.slice(1)))&&await exists(path.join(imageDir,route.slice(13))))return await serve(res,imageDir,route.slice(13));
    if(req.method==='GET'&&route==='/blog.css')return await serve(res,path.join(root,'dist'),'blog.css');
