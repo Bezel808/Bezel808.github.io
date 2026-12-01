@@ -1,4 +1,5 @@
 import {createHouseEntrance} from './house-entrance.js?v=20261201-label-gap';
+import {loadAtlas} from './atlas-loader.js';
 import {normalizeTravel} from './travel-data.js?v=20261201-room-names';
 
 const dialog = document.querySelector('#travel-journal');
@@ -37,7 +38,7 @@ async function load() {
   content.replaceChildren(node('p', 'travel-message', 'Loading…'));
   loading = (async () => {
     try {
-      const response = await fetch('content/travel.json', {cache:'no-cache'});
+      const [response] = await Promise.all([fetch('content/travel.json', {cache:'no-cache'}),loadAtlas()]);
       if (!response.ok) throw new Error('Travel content unavailable');
       data = normalizeTravel(await response.json()); await render();
     } catch {
