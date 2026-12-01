@@ -11,3 +11,11 @@
 .new-fragment{margin:-12px 0 20px;text-align:left;border:0;font-size:13px;color:#60605b;padding:8px 10px}
 
 .metadata #fragment-field{flex-basis:260px}.metadata select{width:100%;font:inherit;color:inherit;background:transparent;border:0;border-bottom:1px solid #bdbdb6;padding:8px 0;min-height:40px}.metadata [hidden]{display:none!important}
+
+/* A monthly note needs only its sentence, month and drawer. Existing bodies remain editable. */
+#optional-body>summary{display:none}
+.milestone-mode .page-actions,.milestone-mode .settings,.milestone-mode .writing-footer{display:none}
+.milestone-mode .title{font:400 24px/1.8 Georgia,'Songti SC',serif;margin:24px 0 36px;padding:12px 0}
+.milestone-mode #optional-body{margin-top:38px;border-top:1px solid #7773}
+.milestone-mode #optional-body>summary{display:list-item;cursor:pointer;padding:22px 0;color:#888;font-size:13px}
+.milestone-mode #optional-body>summary:focus-visible{outline:1px solid currentColor;outline-offset:4px}
