@@ -31,3 +31,9 @@ test('Tracking excludes local previews, DNT and automated tests; all pages share
  await startTracking({...options,location:{hostname:'localhost'}});await startTracking({...options,navigator:{webdriver:true}});await startTracking({...options,navigator:{doNotTrack:'1'}});assert.equal(fetched,0);
  await startTracking(options);await startTracking(options);assert.equal(added.length,1);assert.equal(added[0].dataset.goatcounter,'https://test-site.goatcounter.com/count');const settings=JSON.parse(added[0].dataset.goatcounterSettings);assert.equal(settings.path,'/');assert.equal(settings.no_events,true);assert.equal(settings.referrer,'');
 });
+
+test('An empty new account is verified without inventing visits when its root path does not exist yet',async t=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'linus-visitors-empty-'));t.after(()=>fs.rm(root,{recursive:true,force:true}));await fs.mkdir(path.join(root,'dist/content'),{recursive:true});await fs.writeFile(path.join(root,'dist/content/analytics.json'),JSON.stringify(config));
+ let calls=0;const state=await updateVisitors({root,token:'test-only',now,fetcher:async url=>{calls++;if(new URL(url).searchParams.has('include_paths'))return {ok:false,status:404};return {ok:true,json:async()=>({total:0,total_events:0,stats:null})};}});
+ assert.equal(state,'ready');assert.equal(calls,2);const snapshot=JSON.parse(await fs.readFile(path.join(root,'dist/content/visitors.json'),'utf8'));assert.equal(snapshot.totalVisits,0);assert.deepEqual(snapshot.days,[]);
+});
