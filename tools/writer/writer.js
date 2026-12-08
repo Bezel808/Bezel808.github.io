@@ -1,3 +1,4 @@
+import '@milkdown/crepe/theme/common/latex.css';
 import '@milkdown/crepe/theme/common/prosemirror.css';
 import '@milkdown/crepe/theme/common/reset.css';
 import '@milkdown/crepe/theme/common/block-edit.css';
