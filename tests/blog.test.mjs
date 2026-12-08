@@ -37,3 +37,20 @@ test('Paper assignment survives Markdown parsing and invalid assignments fail cl
   for(const date of ['2026-00','2026-13','2026-2','2026-02-30'])assert.throws(()=>parsePost(source('category: Storeroom').replace('2026-11-29',date),'a.md'));
   assert.throws(()=>parsePost(source().replace('2026-11-29','2026-09'),'a.md'));
  });
+
+test('Writer line breaks render without enabling arbitrary HTML or changing code examples', () => {
+  const body = ['## **标题** 与 `code`', '甲<br />乙', '', '<br>', '',
+    '`<br />`', '', '```html', '<br />', '```', '', '<br onclick="bad()">'].join('\n');
+  const post = parsePost(source('', body), 'breaks.md');
+  assert.equal(post.toc[0].title, '标题 与 code');
+  assert.match(post.html, /甲<br>\s*乙/);
+  assert.match(post.html, /<p><br>\s*<\/p>/);
+  assert.match(post.html, /<code>&lt;br \/&gt;<\/code>/);
+  assert.match(post.html, /<pre><code class="language-html">&lt;br \/&gt;/);
+  assert.doesNotMatch(post.html, /<br onclick/);
+});
+
+test('Chinese emphasis adjacent to punctuation renders while escaped asterisks stay literal', () => {
+  const post = parsePost(source('', String.raw`语言的**概念化方式。**同一个事件，保留\*\*星号\*\*。`), 'chinese.md');
+  assert.match(post.html, /语言的<strong>概念化方式。<\/strong>同一个事件，保留\*\*星号\*\*。/);
+});
