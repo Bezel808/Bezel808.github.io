@@ -3,11 +3,26 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {katex} from '@mdit/plugin-katex';
 import MarkdownIt from 'markdown-it';
+import cjkFriendly from 'markdown-it-cjk-friendly';
 import {parse} from 'yaml';
 import {createHash} from 'node:crypto';
 import taskLists from 'markdown-it-task-lists';
 import {preparePostImages} from './optimize-images.mjs';
-const md = new MarkdownIt({html:false,linkify:true,typographer:true}).use(taskLists,{enabled:false}).use(katex,{output:'mathml',trust:false});
+const md = new MarkdownIt({html:false,linkify:true,typographer:true})
+  .use(cjkFriendly)
+  .use(taskLists,{enabled:false})
+  .use(katex,{output:'mathml',trust:false});
+// The editor writes empty paragraphs as bare break tags. Keep all other HTML
+// escaped, including tags with attributes. Code spans and fences keep their text.
+md.inline.ruler.before('html_inline', 'writer_break', (state, silent) => {
+  if (state.src.charCodeAt(state.pos) !== 60) return false;
+  const match = /^<br\s*\/?>/i.exec(state.src.slice(state.pos, state.posMax));
+  if (!match) return false;
+  if (!silent) state.push('hardbreak', 'br', 0);
+  state.pos += match[0].length;
+  return true;
+});
+
 // Preserve Milkdown image captions and its alt|ratio resize convention in published articles.
 const renderImage=md.renderer.rules.image;
 md.renderer.rules.image=(tokens,index,options,env,renderer)=>{
@@ -42,7 +57,7 @@ export function parsePost(source, filename) {
  if(!Number.isFinite(coverPosition)||coverPosition<0||coverPosition>100)throw new Error(`${filename}：封面位置需要在 0 到 100 之间。`);
   const tokens=md.parse(body,{}), toc=[];
   for(let i=0;i<tokens.length;i++)if(tokens[i].type==='heading_open'){
-    const title=tokens[i+1]?.content??'',id=`section-${toc.length+1}`;tokens[i].attrSet('id',id);toc.push({title,id,level:Number(tokens[i].tag.slice(1))});
+    const title=(tokens[i+1]?.children??[]).map(child => ['text','code_inline','math_inline','image'].includes(child.type) ? child.content : '').join(''),id=`section-${toc.length+1}`;tokens[i].attrSet('id',id);toc.push({title,id,level:Number(tokens[i].tag.slice(1))});
   }
   const plain=body.replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1').replace(/[#*`>_~]/g,'').replace(/\s+/g,' ').trim();
   return {fragment,cover,coverAlt,coverPosition,sourceHash:createHash('sha256').update(source).digest('hex'),title:meta.title.trim(),date,slug,category,draft:meta.draft===true,summary:String(meta.summary??plain.slice(0,180)),pinned:meta.pinned===true,updated:/^\d{4}-\d{2}-\d{2}$/.test(String(meta.updated??''))?String(meta.updated):'',html:md.renderer.render(tokens,md.options,{}),toc};
@@ -71,7 +86,7 @@ export function layout(posts,current=null,site=defaults){
  else body=`<section class="blog-index" aria-label="Posts"><h1 class="blog-list-title" tabindex="-1">Posts</h1><div class="blog-filters" hidden><label class="blog-search-label" hidden>Search<input type="search" class="blog-search" placeholder="Search posts" autocomplete="off"></label><div class="blog-categories" hidden><button data-category="" aria-pressed="true">All</button>${categories.map(c=>`<button data-category="${escape(c)}" aria-pressed="false">${escape(c)}</button>`).join('')}</div></div><div class="blog-posts">${posts.map(p=>`<article class="post-preview" data-category="${escape(p.category)}" data-search="${escape(`${p.title} ${p.category} ${p.summary}`.toLocaleLowerCase())}">${coverMarkup(p,true)}<h2><a href="${link(p)}" data-blog-route>${p.pinned?icon('pin'):''}${escape(p.title)}</a></h2>${metadata(p)}<p class="post-excerpt">${escape(p.summary)}</p><a class="post-read" href="${link(p)}" data-blog-route>Read more</a></article>`).join('')}</div><p class="blog-empty" ${posts.length?'hidden':''}>${posts.length?'No matching posts.':'No posts yet.'}</p></section>`;
  return `<div id="blog-layout" data-post="${current?.slug??''}">${sidebar}<a href="/" class="blog-return" data-harbour>Back to harbour</a><main class="blog-main"><header class="blog-masthead">${navigation(posts)}</header>${body}<footer class="blog-footer">LinusLab</footer></main></div>`;
 }
-export function page(posts,current=null,site=defaults){return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="linuslab-post" content="${current?.sourceHash??''}"><meta name="theme-color" content="#e8e8e6"><title>${escape(current?.title??'Blog')} · LinusLab</title><meta name="description" content="${escape(current?.summary??'LinusLab — Blog')}"><link rel="icon" href="/assets/favicon.svg"><link rel="stylesheet" href="/blog.css?v=20261201-return"></head><body class="standalone-blog">${layout(posts,current,site)}<script type="module" src="/blog-page.js"></script><script type="module" src="/visitor-tracking.js?v=20261208"></script></body></html>`;}
+export function page(posts,current=null,site=defaults){return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="linuslab-post" content="${current?.sourceHash??''}"><meta name="theme-color" content="#e8e8e6"><title>${escape(current?.title??'Blog')} · LinusLab</title><meta name="description" content="${escape(current?.summary??'LinusLab — Blog')}"><link rel="icon" href="/assets/favicon.svg"><link rel="stylesheet" href="/blog.css?v=20261209-reading"></head><body class="standalone-blog">${layout(posts,current,site)}<script type="module" src="/blog-page.js"></script><script type="module" src="/visitor-tracking.js?v=20261208"></script></body></html>`;}
 export async function build(root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..')){
  let site={...defaults};try{site={...site,...JSON.parse(await fs.readFile(path.join(root,'content/site.json'),'utf8'))};}catch(e){if(e.code!=='ENOENT')throw e;}
  if(!/^https:\/\//.test(site.github)||!/^\/assets\/[a-zA-Z0-9_./-]+$/.test(site.avatar))throw new Error('site.json：请使用有效的 GitHub 链接和本地头像路径。');
