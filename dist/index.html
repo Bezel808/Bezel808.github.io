@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="travel-map.css?v=20261130-notes-scroll">
 <link rel="stylesheet" href="blog.css?v=20261201-return">
 <link rel="stylesheet" href="unfinished.css?v=20261201-monthly-notes">
+<link rel="stylesheet" href="visitors.css?v=20261208">
 </head>
 <body>
 <main id="ocean-view" tabindex="-1" aria-label="A fishing boat drifts on a misty sea, beside a lighthouse, timber landing and floating channel markers.">
@@ -22,6 +23,7 @@
 <button id="travel-door" class="house-door" aria-label="Open Atlas" aria-haspopup="dialog" aria-controls="travel-journal" aria-expanded="false">Atlas</button>
 <button id="unfinished-door" class="house-door" aria-label="Open Storeroom" aria-controls="unfinished-panel" aria-expanded="false">Storeroom</button>
 <button id="blog-door" class="house-door" data-open-blog aria-controls="blog-panel" aria-expanded="false" aria-label="Open Blog">Blog</button>
+<a id="visitors-open" class="visitors-open-link" href="#visitors" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 20" aria-hidden="true"><path d="M1 16C5 16 4 8 8 10S12 15 15 7 19 8 23 2"/></svg><span>VISITORS</span></a>
 </main>
 <section id="blog-panel" aria-label="Blog" aria-hidden="true" tabindex="-1" inert></section>
 <section id="unfinished-panel" aria-label="Storeroom" aria-hidden="true" tabindex="-1" inert>
@@ -41,5 +43,7 @@
 </dialog>
 <script type="module" src="blog.js?v=20261201-room-names"></script>
 <script type="module" src="unfinished.js?v=20261201-separated"></script>
-<script type="module" src="scene.js?v=20261201-loading"></script>
+<script type="module" src="scene.js?v=20261208-visitors"></script>
+<script type="module" src="visitor-tracking.js?v=20261208"></script>
+<script type="module" src="visitors-entry.js?v=20261208"></script>
 </body></html>
