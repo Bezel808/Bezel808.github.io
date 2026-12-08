@@ -1,12 +1,13 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {katex} from '@mdit/plugin-katex';
 import MarkdownIt from 'markdown-it';
 import {parse} from 'yaml';
 import {createHash} from 'node:crypto';
 import taskLists from 'markdown-it-task-lists';
 import {preparePostImages} from './optimize-images.mjs';
-const md = new MarkdownIt({html:false,linkify:true,typographer:true}).use(taskLists,{enabled:false});
+const md = new MarkdownIt({html:false,linkify:true,typographer:true}).use(taskLists,{enabled:false}).use(katex,{output:'mathml',trust:false});
 // Preserve Milkdown image captions and its alt|ratio resize convention in published articles.
 const renderImage=md.renderer.rules.image;
 md.renderer.rules.image=(tokens,index,options,env,renderer)=>{
