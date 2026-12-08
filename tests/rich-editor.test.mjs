@@ -21,6 +21,26 @@ test('Milkdown converts Markdown shortcuts in place and round-trips rich blocks 
   const markdown='## 内容\n\n正文 **加粗** 和 [链接](https://example.com)。\n\n- [x] 已完成\n- [ ] 待办\n\n> 一段引用\n\n| 名称 | 内容 |\n| --- | --- |\n| 岛屿 | 海浪 |\n\n![船|0.75](/assets/blog/boat.jpg "照片说明")\n\n```js\nconst sea = 1;\n```\n';
   rich.replace(markdown);const saved=rich.getMarkdown();assert.match(saved,/\*\*加粗\*\*/);assert.match(saved,/\[链接\]\(https:\/\/example.com\)/);assert.match(saved,/\[x\] 已完成/);assert.match(saved,/海浪/);assert.match(saved,/船\|0.75/);assert.match(saved,/照片说明/);assert.match(saved,/const sea = 1/);assert.ok(document.querySelector('.ProseMirror table'));assert.ok(document.querySelector('.ProseMirror blockquote'));
   await rich.destroy();rich=await createRichEditor({root:document.getElementById('editor'),markdown:saved,onUpload:async()=>''});assert.equal(rich.getMarkdown(),saved);
+  const formulas=String.raw`| Quantity | Formula |
+| --- | --- |
+| Sum | $a+b$ |
+| Share | $\frac{a}{a+b}\times100\%$ |
+| Ratio | $\frac{b}{h^2}$ |`;
+  rich.replace('');
+  const pasteView=rich.editor.action(ctx=>ctx.get(editorViewCtx));
+  const event={clipboardData:{getData:type=>type==='text/plain'?formulas:'<pre>copied markdown</pre>'}};
+  assert.ok(pasteView.someProp('handlePaste',handler=>handler(pasteView,event,null)));
+  const mathDraft=rich.getMarkdown();
+  rich.replace(mathDraft);
+  assert.equal(document.querySelectorAll('.ProseMirror table .katex').length,3);
+  const {parsePost}=await import('../scripts/build-blog.mjs');
+  const post=parsePost('---\ntitle: Check\ndate: 2026-12-08\n---\n'+rich.getMarkdown(),'check.md');
+  const article=new dom.window.DOMParser().parseFromString(post.html,'text/html');
+  assert.equal(article.querySelectorAll('tbody tr').length,3);
+  assert.equal(article.querySelectorAll('td math').length,3);
+  assert.equal(article.querySelectorAll('td mfrac').length,2);
+  assert.equal(article.querySelectorAll('td msup').length,1);
+  assert.equal(article.querySelector('tr:nth-child(2) annotation').textContent,String.raw`\frac{a}{a+b}\times100\%`);
   rich.setReadonly(true);assert.equal(document.querySelector('.ProseMirror').getAttribute('contenteditable'),'false');
  }finally{if(rich)await rich.destroy();dom.window.close();for(const [key,descriptor] of previous){if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];}}
 });
