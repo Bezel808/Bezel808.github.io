@@ -2,6 +2,8 @@ name: Publish LinusLab
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: '17 * * * *'
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,6 +36,10 @@ jobs:
         run: npm ci --no-audit --no-fund ${{ steps.changes.outputs.content_only == 'true' && '--omit=dev' || '' }}
       - name: Build articles
         run: npm run build:site
+      - name: Refresh public visitor figures
+        env:
+          GOATCOUNTER_API_TOKEN: ${{ secrets.GOATCOUNTER_API_TOKEN }}
+        run: node scripts/update-visitors.mjs
       - name: Check articles and travel records
         if: steps.changes.outputs.content_only == 'true'
         run: npm run test:content
