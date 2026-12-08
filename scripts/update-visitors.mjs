@@ -22,7 +22,15 @@ export async function updateVisitors({root=project,fetcher=fetch,token=process.e
   endpoint.searchParams.set('start',config.startedAt+'T00:00:00Z');
   endpoint.searchParams.set('end',new Date(Math.ceil(now.getTime()/3600000)*3600000).toISOString());
   endpoint.searchParams.set('path_by_name','true');endpoint.searchParams.set('include_paths','/');
-  const response=await fetcher(endpoint,{headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},signal:AbortSignal.timeout(15000),redirect:'error'});
+  const options={headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},signal:AbortSignal.timeout(15000),redirect:'error'};
+  const response=await fetcher(endpoint,options);
+  // A new account has no '/' path until its first genuine visit. Verify the
+  // account is empty instead of treating the missing path as a bad API key.
+  if(response.status===404){
+   const emptyEndpoint=new URL(endpoint);emptyEndpoint.searchParams.delete('include_paths');emptyEndpoint.searchParams.delete('path_by_name');
+   const emptyResponse=await fetcher(emptyEndpoint,{...options,signal:AbortSignal.timeout(15000)});
+   if(emptyResponse.ok){const empty=await emptyResponse.json();if(empty.total===0){const result=visitorSnapshot(empty,config,now);await fs.writeFile(target,JSON.stringify(result));return 'ready';}}
+  }
   if(!response.ok){console.warn('Statistics service HTTP status: '+response.status);throw Error('Statistics request failed');}
   const result=visitorSnapshot(await response.json(),config,now);await fs.writeFile(target,JSON.stringify(result));return 'ready';
  }catch{
