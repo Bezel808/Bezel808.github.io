@@ -37,3 +37,15 @@ test('An empty new account is verified without inventing visits when its root pa
  let calls=0;const state=await updateVisitors({root,token:'test-only',now,fetcher:async url=>{calls++;if(new URL(url).searchParams.has('include_paths'))return {ok:false,status:404};return {ok:true,json:async()=>({total:0,total_events:0,stats:null})};}});
  assert.equal(state,'ready');assert.equal(calls,2);const snapshot=JSON.parse(await fs.readFile(path.join(root,'dist/content/visitors.json'),'utf8'));assert.equal(snapshot.totalVisits,0);assert.deepEqual(snapshot.days,[]);
 });
+
+test('Daily snapshots follow the account midnight, retain today zero visits and exclude future days',()=>{
+ const data={total:3,total_events:0,stats:[{day:'2026-12-08',daily:3},{day:'2026-12-09',daily:0},{day:'2026-12-10',daily:0}]};
+ const shanghai={...config,timeZone:'Asia/Shanghai'};
+ const before=visitorSnapshot(data,shanghai,new Date('2026-12-08T15:59:59Z'));
+ assert.equal(before.timeZone,'Asia/Shanghai');assert.deepEqual(before.days,[{date:'2026-12-08',visits:3}]);
+ const after=visitorSnapshot(data,shanghai,new Date('2026-12-08T16:00:00Z'));
+ assert.deepEqual(after.days,[{date:'2026-12-08',visits:3},{date:'2026-12-09',visits:0}]);
+ const utc=visitorSnapshot(data,config,new Date('2026-12-08T16:00:00Z'));
+ assert.equal(utc.timeZone,'UTC');assert.deepEqual(utc.days,[{date:'2026-12-08',visits:3}]);
+ assert.deepEqual(visitorSnapshot(data,config,new Date('2026-12-09T00:00:00Z')).days,after.days);
+});
