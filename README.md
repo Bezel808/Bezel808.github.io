@@ -174,3 +174,18 @@ Storeroom 的五件纸件：**About Me**（关于自己）、**Abandoned**（开
 发布时只在本机校验选中的文章，完整网站由 GitHub 统一生成。重复打开写作后台会复用未变化的编辑器文件。代码更新后，重新双击“打开博客写作.command”即可使用新版；正在发布时先等完成。GitHub 排队与部署时间仍存在，只有公开内容核对通过才显示已发布。
 
 Storeroom 与 Blog 的旧 Markdown 文件保持兼容，原有记录无需重新输入。发布的短记有独立的 `/storeroom/记录地址/`，旧 `/blog/记录地址/` 会自动打开对应纸件。重新打开本机写作窗口即可看到独立的 Storeroom 栏。
+
+
+## Visitors：公开访客曲线
+
+首页左下角的 Visitors 打开每日访问曲线，可切换最近 7、30、90 天，并查看每日数字。沿用黑灰配色；曲线经过真实数据点，不生成虚构的波峰。没有接入或数据请求失败时，显示等待/错误提示，不显示虚构的零人或样例数据。
+
+采用 [GoatCounter](https://www.goatcounter.com/) 的托管统计。所有公开页面统一记为 `/`，切换房屋或浏览文章不会额外记一个访客；Sessions 保持开启，同一访客约 8 小时内的重复访问合并。Visits 是估算访问量，不是跨设备、跨日期严格去重的人头数。`Do Not Track`、自动化浏览器及本地预览不计入；不发送文章标题、查询参数或来源网址。
+
+1. 统计账户为 `bezel808.goatcounter.com`。公开配置在 `dist/content/analytics.json`，`startedAt` 记录开始统计的日期。
+2. 在 GoatCounter 顶部用户菜单 → API 创建仅 **Stats** 权限的密钥。
+3. 在 GitHub 仓库 Settings → Secrets and variables → Actions 添加名为 **GOATCOUNTER_API_TOKEN** 的 Repository secret。不要把密钥写入代码或公开文件。GoatCounter 仪表盘不必公开，也不必开启内嵌计数器。
+4. GitHub Actions 的 Publish LinusLab 会在每次发布及每小时第 17 分钟请求统计，生成只有日期和访问量的 `dist/content/visitors.json`。定时任务可能被 GitHub 延迟；页面显示实际更新时间。API 暂时不可用时保留上次公开结果。
+5. 修改曲线代码后运行 `npm run build:visitors`。`tools/visitors/` 为源文件，`dist/visitors.js` 是供网页按需加载的打包文件；算法来自 D3 的 `curveMonotoneX`。
+
+只从启用统计后累计，无法补回之前的访问记录。国家、设备和具体访客明细不随曲线公开。日期按 GoatCounter 账户时区显示。
