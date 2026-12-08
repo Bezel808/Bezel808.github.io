@@ -13,7 +13,8 @@
     "pretest": "node scripts/build-writer.mjs",
     "build:site": "node scripts/build-blog.mjs",
     "build:map": "node scripts/build-map.mjs",
-    "test:content": "node --test tests/blog.test.mjs tests/travel-data.test.mjs tests/travel-map.test.mjs tests/travel-visits.test.mjs"
+    "test:content": "node --test tests/blog.test.mjs tests/travel-data.test.mjs tests/travel-map.test.mjs tests/travel-visits.test.mjs",
+    "build:visitors": "node scripts/build-visitors.mjs"
   },
   "keywords": [],
   "author": "",
@@ -22,6 +23,7 @@
     "@milkdown/crepe": "7.23.1",
     "@milkdown/kit": "7.23.1",
     "d3-geo": "3.1.1",
+    "d3-shape": "3.2.1",
     "esbuild": "0.28.2",
     "jsdom": "26.1.0"
   },
