@@ -254,7 +254,7 @@ const unfinishedEntrance=createUnfinishedEntrance({canvas,camera,house:keeperSha
 const blogEntrance=createBlogEntrance({canvas,camera,house:village.getObjectByName('attic-house')});
 document.addEventListener('blogvisibilitychange',()=>{last=0});
 document.addEventListener('unfinishedvisibilitychange',()=>{last=0});
-function animate(now){requestAnimationFrame(animate);if(!visible||(document.body.classList.contains('blog-open')||document.body.classList.contains('unfinished-open')))return;let dt=last?Math.min((now-last)/1000,.05):0;last=now;if(!paused)time+=dt;
+function animate(now){requestAnimationFrame(animate);if(!visible||(document.body.classList.contains('visitors-open')||document.body.classList.contains('blog-open')||document.body.classList.contains('unfinished-open')))return;let dt=last?Math.min((now-last)/1000,.05):0;last=now;if(!paused)time+=dt;
  travelEntrance.update(dt);blogEntrance.update(dt);unfinishedEntrance.update(dt);
  sheep.update(paused?0:dt);
  uniforms.uTime.value=time;underwater.update(time);harbourAtmosphere.update(time);
